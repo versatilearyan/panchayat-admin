@@ -455,8 +455,12 @@ function TriggerInputs({ gift, value, onSave }: { gift: ServerGift; value?: Trig
 }
 
 
-type Lucky = { enabled: boolean; chancePercent: number; defaultMin: number; defaultMax: number; highChance: number; middleChance: number; minGiftCoins: number; dailyCap: number; pairDailyLimit: number; coinsPerCharm: number; tiers: string };
-type LuckyLog = { todayCount: number; todayCoins: number; recent: { id: number; receiver?: string; receiverId: number; senderId?: number; giftId?: string; count: number; giftCoins: number; amount: number; createdAt: string }[] };
+type LuckTier = { name: string; minPct: number | string; maxPct: number | string; chance: number | string };
+type Lucky = { enabled: boolean; chancePercent: number; defaultMin: number; defaultMax: number; highChance: number; middleChance: number; minGiftCoins: number; dailyCap: number; pairDailyLimit: number; coinsPerCharm: number; tiers: string; mode: "RETURN" | "RANGE"; payee: "RECEIVER" | "SENDER"; returnTiers: LuckTier[] };
+type LuckyLog = { todayCount: number; todayCoins: number; recent: { id: number; receiver?: string; receiverId: number; sender?: string; senderId?: number; giftId?: string; count: number; giftCoins: number; amount: number; luckName?: string; returnPct?: number; paidToName?: string; paidTo?: number; createdAt: string }[] };
+
+/** Fields that apply in both modes (Charm rate and the limits). */
+const LUCKY_COMMON: (keyof Lucky)[] = ["coinsPerCharm", "minGiftCoins", "dailyCap", "pairDailyLimit"];
 
 const LUCKY_FIELDS: { key: keyof Lucky; label: string; hint?: string }[] = [
   { key: "coinsPerCharm", label: "Coins = 1 Charm (every gift in rooms)", hint: "5 means a 2,000 coin gift gives 400 Charm. This is locked for every gift. 0 = use each gift's own Charm numbers." },
@@ -502,7 +506,77 @@ function TierEditor({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-/** Lucky coins: random coins for the person who receives a gift. Every rule is set here. */
+/**
+ * The luck table: each row is a category with the part of the gift's price it pays back (a random % between min and max)
+ * and its chance. Chances must add up to 100.
+ */
+function ReturnTierEditor({ rows, onChange }: { rows: LuckTier[]; onChange: (r: LuckTier[]) => void }) {
+  const total = rows.reduce((a, r) => a + (Number(r.chance) || 0), 0);
+  const set = (i: number, k: keyof LuckTier, val: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: k === "name" ? val.slice(0, 40) : val.replace(/[^\d.]/g, "") } : r)));
+  const ok = Math.abs(total - 100) < 0.01;
+  return (
+    <div className="sm:col-span-2">
+      <p className="label">Luck table</p>
+      <p className="mb-2 text-xs text-muted">
+        Every gift draws one row by its chance and pays a random % of that gift&apos;s own price between min and max. Example: a 1,000 coin gift in &quot;Good Luck&quot; (5%–10%) pays 50 to 100 coins. A dearer gift pays more, and every gift pays a different amount.
+      </p>
+      <div className="scroll-thin overflow-x-auto rounded-xl border border-line">
+        <table className="w-full min-w-[520px] text-left text-xs">
+          <thead className="bg-surface text-[11px] tracking-wide text-muted uppercase">
+            <tr>
+              <th className="px-2 py-2">#</th>
+              <th className="px-2 py-2">Luck category</th>
+              <th className="px-2 py-2">Return % (min – max)</th>
+              <th className="px-2 py-2">Chance %</th>
+              <th className="px-2 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td className="px-2 py-1.5 text-muted">{i + 1}</td>
+                <td className="px-2 py-1.5">
+                  <input className="field h-9 w-40" value={r.name} onChange={(e) => set(i, "name", e.target.value)} aria-label={`Row ${i + 1} name`} />
+                </td>
+                <td className="px-2 py-1.5">
+                  <span className="flex items-center gap-1">
+                    <input className="field h-9 w-20" inputMode="decimal" value={String(r.minPct)} onChange={(e) => set(i, "minPct", e.target.value)} aria-label={`Row ${i + 1} minimum return percent`} />
+                    <span className="text-muted">–</span>
+                    <input className="field h-9 w-20" inputMode="decimal" value={String(r.maxPct)} onChange={(e) => set(i, "maxPct", e.target.value)} aria-label={`Row ${i + 1} maximum return percent`} />
+                    <span className="text-muted">%</span>
+                  </span>
+                </td>
+                <td className="px-2 py-1.5">
+                  <input className="field h-9 w-20" inputMode="decimal" value={String(r.chance)} onChange={(e) => set(i, "chance", e.target.value)} aria-label={`Row ${i + 1} chance percent`} />
+                </td>
+                <td className="px-2 py-1.5 text-right">
+                  <Button size="sm" onClick={() => onChange(rows.filter((_, k) => k !== i))}>
+                    Remove
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            <tr>
+              <td />
+              <td className="px-2 py-2 font-bold">Total</td>
+              <td />
+              <td className={`px-2 py-2 font-bold ${ok ? "text-gold" : "text-red-400"}`}>{Math.round(total * 100) / 100}%</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {!ok ? <p className="mt-1 text-xs text-red-400">Chances must add up to 100% before saving.</p> : null}
+      <div className="mt-2">
+        <Button size="sm" onClick={() => onChange([...rows, { name: "New luck", minPct: 1, maxPct: 5, chance: 0 }])}>
+          + Add luck row
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Lucky coins on gifts: the luck table (return % of the gift's price) or the old fixed range. Every rule is set here. */
 function LuckyCard() {
   const { toast } = useAdmin();
   const [v, setV] = useState<Lucky | null>(null);
@@ -542,11 +616,30 @@ function LuckyCard() {
     >
       <div className="p-4">
         <p className="text-sm text-muted">
-          A random number of coins goes to the person who receives a gift, on top of their share. Today: <b>{fmtCoins(log?.todayCount ?? 0)}</b> payouts, <b>{fmtCoins(log?.todayCoins ?? 0)}</b> coins. Press Save after changing the switch or any rule.
+          {v.mode === "RETURN" ? "Every gift draws a luck category and pays back a random part of its own price" : "A random number of coins from a fixed range"}, to the {v.payee === "SENDER" ? "person who sends" : "person who receives"} the gift. Today: <b>{fmtCoins(log?.todayCount ?? 0)}</b> payouts, <b>{fmtCoins(log?.todayCoins ?? 0)}</b> coins. Press Save after changing the switch or any rule.
         </p>
         {open ? (
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {LUCKY_FIELDS.map((f) => (
+            <div>
+              <label className="label" htmlFor="lk-mode">
+                How lucky coins are worked out
+              </label>
+              <select id="lk-mode" className="field h-10 w-full max-w-xs" value={v.mode} onChange={(e) => setV({ ...v, mode: e.target.value as Lucky["mode"] })}>
+                <option value="RETURN">Luck table: % of the gift&apos;s price</option>
+                <option value="RANGE">Old rule: fixed coin range</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="lk-payee">
+                Who gets the lucky coins
+              </label>
+              <select id="lk-payee" className="field h-10 w-full max-w-xs" value={v.payee} onChange={(e) => setV({ ...v, payee: e.target.value as Lucky["payee"] })}>
+                <option value="RECEIVER">The person who receives the gift</option>
+                <option value="SENDER">The person who sends the gift</option>
+              </select>
+            </div>
+            {v.mode === "RETURN" ? <ReturnTierEditor rows={v.returnTiers ?? []} onChange={(r) => setV({ ...v, returnTiers: r })} /> : null}
+            {LUCKY_FIELDS.filter((f) => v.mode === "RANGE" || LUCKY_COMMON.includes(f.key)).map((f) => (
               <div key={f.key}>
                 <label className="label" htmlFor={`lk-${f.key}`}>
                   {f.label}
@@ -555,7 +648,7 @@ function LuckyCard() {
                 {f.hint ? <p className="mt-1 text-xs text-muted">{f.hint}</p> : null}
               </div>
             ))}
-            <TierEditor value={v.tiers ?? ""} onChange={(t) => setV({ ...v, tiers: t })} />
+            {v.mode === "RANGE" ? <TierEditor value={v.tiers ?? ""} onChange={(t) => setV({ ...v, tiers: t })} /> : null}
           </div>
         ) : null}
         <div className="mt-4 flex justify-end">
@@ -568,8 +661,9 @@ function LuckyCard() {
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-surface text-[11px] tracking-wide text-muted uppercase">
                 <tr>
-                  <th className="px-3 py-2">Receiver</th>
+                  <th className="px-3 py-2">Sender → Receiver</th>
                   <th className="px-3 py-2">Gift</th>
+                  <th className="px-3 py-2">Luck</th>
                   <th className="px-3 py-2">Lucky coins</th>
                   <th className="px-3 py-2">When</th>
                 </tr>
@@ -577,11 +671,17 @@ function LuckyCard() {
               <tbody className="divide-y divide-line">
                 {log.recent.map((r) => (
                   <tr key={r.id}>
-                    <td className="px-3 py-1.5">{r.receiver ?? r.receiverId}</td>
+                    <td className="px-3 py-1.5">
+                      {r.sender ?? r.senderId ?? "?"} → {r.receiver ?? r.receiverId}
+                    </td>
                     <td className="px-3 py-1.5">
                       {r.count}× {r.giftId} ({fmtCoins(r.giftCoins)})
                     </td>
-                    <td className="px-3 py-1.5 font-bold text-gold">{fmtCoins(r.amount)}</td>
+                    <td className="px-3 py-1.5">{r.luckName ? `${r.luckName} · ${r.returnPct}%` : "—"}</td>
+                    <td className="px-3 py-1.5 font-bold text-gold">
+                      {fmtCoins(r.amount)}
+                      {r.paidToName ? <span className="block text-[10px] font-normal text-muted">to {r.paidToName}</span> : null}
+                    </td>
                     <td className="px-3 py-1.5">{new Date(r.createdAt).toLocaleString("en-IN")}</td>
                   </tr>
                 ))}
