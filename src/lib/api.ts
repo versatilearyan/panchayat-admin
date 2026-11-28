@@ -143,6 +143,24 @@ function interpret<T>(status: number, header: (name: string) => string | null, t
 
 const NOT_CONFIGURED = "The backend URL isn't set. Add VITE_API_BASE_URL to .env.local and restart the panel.";
 
+/** A private file (e.g. a picture waiting for review) as a local object URL; never cached by the browser. */
+export async function apiBlobUrl(path: string): Promise<string> {
+  if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true" }, cache: "no-store" });
+  if (!res.ok) throw new ApiError(res.status === 410 ? "This file is gone." : "Couldn't load the file.", res.status, "invalid");
+  return URL.createObjectURL(await res.blob());
+}
+
+/** A signed-in call with extra headers (e.g. the private-chat access session); returns the raw response, never cached. */
+export async function apiFetch(path: string, { method = "GET", headers = {} }: { method?: string; headers?: Record<string, string> } = {}): Promise<Response> {
+  if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, { method, headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true", ...headers }, cache: "no-store" });
+  } catch {
+    throw new ApiError(MESSAGES.network, 0, "network");
+  }
+}
+
 export async function apiRequest<T>(path: string, { method = "GET", body, auth = true }: RequestOptions = {}): Promise<T> {
   if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
 

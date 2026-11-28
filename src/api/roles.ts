@@ -28,6 +28,8 @@ export type Permission =
   | "pricing.view"
   | "pricing.edit"
   | "staff.manage"
+  /** Private chat access (audited, authenticator code + reason). SUPER_ADMIN only. */
+  | "privacy.chats"
   | "settings.edit"
   | "demo.reset"
   | "users.rename"
@@ -61,7 +63,7 @@ const ADMIN: Permission[] = [
   "users.view",
 ];
 
-const SUPER_ADMIN: Permission[] = [...ADMIN, "users.rename", "sarpanch.manage", "rooms.delete", "gifts.delete", "store.delete", "pricing.edit", "staff.manage", "settings.edit", "demo.reset", "wallet.manage", "vip.manage", "catalog.delete", "finance.view"];
+const SUPER_ADMIN: Permission[] = [...ADMIN, "users.rename", "sarpanch.manage", "rooms.delete", "gifts.delete", "store.delete", "pricing.edit", "staff.manage", "settings.edit", "demo.reset", "wallet.manage", "vip.manage", "catalog.delete", "finance.view", "privacy.chats"];
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   moderator: new Set(MODERATOR),
