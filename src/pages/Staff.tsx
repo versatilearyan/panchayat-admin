@@ -24,6 +24,7 @@ const MATRIX: [string, Permission][] = [
   ["Change any user's name and username", "users.rename"],
   ["Run the Sarpanch account", "sarpanch.manage"],
   ["Manage staff accounts", "staff.manage"],
+  ["Read a person's private chats (code + reason, every look logged)", "privacy.chats"],
   ["App settings and maintenance mode", "settings.edit"],
 ];
 

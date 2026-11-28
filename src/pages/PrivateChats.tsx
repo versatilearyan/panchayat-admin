@@ -140,7 +140,7 @@ function StartSession({ onStart }: { onStart: (s: { token: string; until: number
             <Lock className="h-4 w-4" /> Start session
           </Button>
         </div>
-        <p className="text-xs text-muted sm:col-span-2">This is logged with your name, the reason and the time. The person's chats are not end-to-end encrypted; View Once photos are never shown.</p>
+        <p className="text-xs text-muted sm:col-span-2">This is logged with your name, the reason and the time. View Once photos are never shown.</p>
         {error ? (
           <div className="sm:col-span-2">
             <ErrorNote>{error}</ErrorNote>
