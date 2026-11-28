@@ -331,7 +331,7 @@ const KIND_LABEL: Record<Restriction["kind"], { title: string; text: string }> =
 };
 const KINDS = Object.keys(KIND_LABEL) as RestrictionKind[];
 
-/** Chat ban / Moments ban (short of a full ban): put on for some days or until lifted, or lift it. Daroga ji tells the person. */
+/** Account restrictions short of a full ban (chat, Moments, seat, emote, gifting, coins freeze, top-up freeze): for some days or until lifted. Daroga ji tells the person. */
 export function RestrictDialog({ user, onClose }: { user: AppUser | null; onClose: () => void }) {
   return (
     <Modal open={user !== null} onClose={onClose} title="Restrictions">

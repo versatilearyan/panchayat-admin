@@ -216,7 +216,7 @@ export function UsersLivePage() {
                         <Button size="sm" variant="danger" onClick={() => setRemoveUser(u)} aria-label={`Remove coins or Charm from ${u.name ?? "user"}`}>
                           <MinusCircle className="h-3.5 w-3.5" /> Coins/Charm
                         </Button>
-                        <Button size="sm" onClick={() => setRestrictUser(u)} aria-label={`Chat or Moments ban for ${u.name ?? "user"}`}>
+                        <Button size="sm" onClick={() => setRestrictUser(u)} aria-label={`Restrictions for ${u.name ?? "user"}`}>
                           <MessageSquareOff className="h-3.5 w-3.5" /> Restrict
                         </Button>
                         <Button size="sm" variant="danger" onClick={() => setDeleteUser(u)} aria-label={`Delete ${u.name ?? "user"}'s account`}>
