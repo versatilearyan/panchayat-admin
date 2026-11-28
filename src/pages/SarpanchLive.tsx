@@ -71,6 +71,7 @@ export function SarpanchLive() {
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(340px,1fr)_minmax(0,1.3fr)]">
           <div className="flex flex-col gap-5">
             <ProfileCard key={profile.data.updatedAt ?? "p"} p={profile.data} />
+            <DarogaCard />
             <Templates />
           </div>
           <div className="flex min-w-0 flex-col gap-5">
@@ -82,6 +83,89 @@ export function SarpanchLive() {
         <Loading />
       )}
     </>
+  );
+}
+
+type Daroga = { userId: string; name: string; avatarUrl?: string };
+
+/** Daroga ji: the safety desk account. Every ban, restriction and safety message reaches people from it. Name and photo set here. */
+function DarogaCard() {
+  const { toast } = useAdmin();
+  const [d, setD] = useState<Daroga | null>(null);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const load = () =>
+    apiRequest<Daroga>(`${BASE}/daroga`)
+      .then((r) => {
+        setD(r);
+        setName(r.name ?? "");
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load"));
+  useEffect(() => {
+    void load();
+  }, []);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await apiRequest<Daroga>(`${BASE}/daroga`, { method: "PUT", body: { name: name.trim() } });
+      setD(r);
+      toast("Daroga ji saved");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const photo = async (f?: File) => {
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) return setError("Pictures can be up to 5 MB.");
+    const form = new FormData();
+    form.append("file", f);
+    setBusy(true);
+    setError(null);
+    try {
+      setD(await apiUpload<Daroga>(`${BASE}/daroga/photo`, form).promise);
+      toast("Photo updated");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't upload");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+  return (
+    <Card title="Daroga ji (safety messages)">
+      <div className="space-y-3 p-4">
+        <p className="text-xs text-muted">Bans, restrictions and other safety messages reach people from this account, in its own chat. Payment messages come from Munshi ji (Manual top-ups page).</p>
+        {!d && !error ? <Loading /> : null}
+        {d ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-cream/10 text-lg font-bold">
+              {d.avatarUrl ? <img src={d.avatarUrl} alt="" className="h-full w-full object-cover" /> : (name || "D").charAt(0)}
+            </span>
+            <input ref={input} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => void photo(e.target.files?.[0])} />
+            <Button size="sm" busy={busy} onClick={() => input.current?.click()}>
+              {d.avatarUrl ? "Change the photo" : "Upload a photo"}
+            </Button>
+          </div>
+        ) : null}
+        {d ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block text-sm font-semibold">
+              Name people see
+              <input className="field mt-1 w-56" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <Button variant="gold" busy={busy} onClick={() => void save()} disabled={!name.trim() || name.trim() === d.name}>
+              Save
+            </Button>
+          </div>
+        ) : null}
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+      </div>
+    </Card>
   );
 }
 
