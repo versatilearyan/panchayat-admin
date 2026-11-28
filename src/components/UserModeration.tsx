@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Ban } from "lucide-react";
 import { useAdmin } from "../context";
-import { adminUsersService, type AppUser } from "../services/adminUsersService";
+import { adminUsersService, type AppUser, type RestrictionKind } from "../services/adminUsersService";
 import { redPacketService } from "../services/redPacketService";
 import { Button, Chips, ErrorNote, Modal, useLoad } from "./ui";
 
@@ -319,16 +319,22 @@ function DeleteForm({ user, onClose }: { user: AppUser; onClose: () => void }) {
   );
 }
 
-type Restriction = { kind: "CHAT_BAN" | "MOMENT_BAN"; reason: string | null; createdBy: string | null; expiresAt: string | null; active: boolean };
+type Restriction = { kind: RestrictionKind; reason: string | null; createdBy: string | null; expiresAt: string | null; active: boolean };
 const KIND_LABEL: Record<Restriction["kind"], { title: string; text: string }> = {
   CHAT_BAN: { title: "Chat ban", text: "Can't send messages in rooms or in private chat." },
   MOMENT_BAN: { title: "Moments ban", text: "Can't post Moments." },
+  SEAT_BAN: { title: "Seat ban", text: "Can't take a seat or ask for the mic in any room. Taken off any seat right away." },
+  EMOTE_BAN: { title: "Emote ban", text: "Can't send emotes (and dice / games emotes) in rooms." },
+  GIFT_BAN: { title: "Gifting ban", text: "Can't send gifts (rooms, profile, chat) or drop red packets." },
+  COIN_FREEZE: { title: "Coins freeze", text: "Can't spend coins anywhere. Coins stay in the wallet; staff can still remove them." },
+  TOPUP_FREEZE: { title: "Top-up freeze", text: "Can't buy coins: payments, Google Play and Munshi ji top-ups (Royal Pack and VIP too)." },
 };
+const KINDS = Object.keys(KIND_LABEL) as RestrictionKind[];
 
 /** Chat ban / Moments ban (short of a full ban): put on for some days or until lifted, or lift it. Daroga ji tells the person. */
 export function RestrictDialog({ user, onClose }: { user: AppUser | null; onClose: () => void }) {
   return (
-    <Modal open={user !== null} onClose={onClose} title="Chat and Moments bans">
+    <Modal open={user !== null} onClose={onClose} title="Restrictions">
       {user ? <RestrictForm key={user.id} user={user} /> : null}
     </Modal>
   );
@@ -337,7 +343,7 @@ export function RestrictDialog({ user, onClose }: { user: AppUser | null; onClos
 function RestrictForm({ user }: { user: AppUser }) {
   const { toast } = useAdmin();
   const [list, setList] = useState<Restriction[] | null>(null);
-  const [days, setDays] = useState<Record<string, number>>({ CHAT_BAN: 1, MOMENT_BAN: 7 });
+  const [days, setDays] = useState<Record<string, number>>({ CHAT_BAN: 1, MOMENT_BAN: 7, SEAT_BAN: 1, EMOTE_BAN: 1, GIFT_BAN: 7, COIN_FREEZE: 7, TOPUP_FREEZE: 7 });
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -377,7 +383,7 @@ function RestrictForm({ user }: { user: AppUser }) {
       {!list ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : (
-        (["CHAT_BAN", "MOMENT_BAN"] as const).map((kind) => {
+        KINDS.map((kind) => {
           const cur = list.find((r) => r.kind === kind && r.active);
           return (
             <div key={kind} className="rounded-2xl p-3.5 ring-1 ring-line">

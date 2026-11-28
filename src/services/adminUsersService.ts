@@ -1,3 +1,4 @@
+export type RestrictionKind = "CHAT_BAN" | "MOMENT_BAN" | "SEAT_BAN" | "EMOTE_BAN" | "GIFT_BAN" | "COIN_FREEZE" | "TOPUP_FREEZE";
 /**
  * The app's users: /api/v1/admin/users (Admins and Super Admins; the server checks).
  * Counts: total, new, online now, in rooms now, active today / 7 / 30 days, VIP.
@@ -59,9 +60,10 @@ export const adminUsersService = {
   /** amount empty = all of it. Super Admin only. */
   removeCoins: async (id: number, amount: number | null, reason: string) => unwrap<{ removed: number; balance: number }>(await apiRequest(`${base}/${id}/remove-coins`, { method: "POST", body: { amount, reason } })),
   removeCharm: async (id: number, amount: number | null, reason: string) => unwrap<{ removed: number; charm: number }>(await apiRequest(`${base}/${id}/remove-charm`, { method: "POST", body: { amount, reason } })),
-  restrictions: async (id: number) => unwrap<{ kind: "CHAT_BAN" | "MOMENT_BAN"; reason: string | null; createdBy: string | null; expiresAt: string | null; active: boolean }[]>(await apiRequest(`${base}/${id}/restrictions`)),
-  setRestriction: async (id: number, kind: "CHAT_BAN" | "MOMENT_BAN", on: boolean, reason: string, days: number | null) =>
-    unwrap<{ kind: "CHAT_BAN" | "MOMENT_BAN"; reason: string | null; createdBy: string | null; expiresAt: string | null; active: boolean }[]>(await apiRequest(`${base}/${id}/restrictions`, { method: "PUT", body: { kind, on, reason, days } })),
+  /** Account restrictions short of a full ban. */
+  restrictions: async (id: number) => unwrap<{ kind: RestrictionKind; reason: string | null; createdBy: string | null; expiresAt: string | null; active: boolean }[]>(await apiRequest(`${base}/${id}/restrictions`)),
+  setRestriction: async (id: number, kind: RestrictionKind, on: boolean, reason: string, days: number | null) =>
+    unwrap<{ kind: RestrictionKind; reason: string | null; createdBy: string | null; expiresAt: string | null; active: boolean }[]>(await apiRequest(`${base}/${id}/restrictions`, { method: "PUT", body: { kind, on, reason, days } })),
   deleteAccount: async (id: number, reason: string) => unwrap<{ deleted: boolean }>(await apiRequest(`${base}/${id}/delete-account`, { method: "POST", body: { confirm: "DELETE", reason } })),
   unban: async (id: number) => apiRequest(`${base}/${id}/unban`, { method: "POST" }),
   giveAllCoins: async (coins: number, reason: string) => unwrap<{ id: number; recipients: number }>(await apiRequest(`${all}/coins`, { method: "POST", body: { coins, reason } })),

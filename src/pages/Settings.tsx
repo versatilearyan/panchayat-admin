@@ -16,11 +16,59 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="App settings" sub="Switches that change the Panchayat app for everyone." />
+      {BACKEND_ENABLED ? <FeatureSwitches /> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       {data ? <SettingsForm key={data.updatedAt} settings={data} /> : <Loading />}
       {BACKEND_ENABLED ? <MoveFromCloudinary /> : null}
       {BACKEND_ENABLED ? <SilentObserverCard /> : null}
     </>
+  );
+}
+
+/** New features ship switched OFF; a Super Admin turns each one on here (and off again at any time). */
+const FEATURES: { key: string; title: string; text: string }[] = [
+  { key: "COUPLE_ROOMS", title: "Couple Rooms", text: "One room per CP couple: everyone can see it, only the two partners can go in (checked by the server). Off: the app hides the Couple Room button and nobody can make one." },
+];
+
+function FeatureSwitches() {
+  const { can, toast } = useAdmin();
+  const isSuper = can("settings.edit");
+  const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isSuper) return;
+    apiRequest<Record<string, boolean>>("/api/v1/admin/features").then(setFlags).catch(() => setFlags({}));
+  }, [isSuper]);
+  if (!isSuper) return null;
+  return (
+    <Card title="Features" className="mb-5">
+      {!flags ? (
+        <Loading />
+      ) : (
+        <div className="divide-y divide-line">
+          {FEATURES.map((f) => (
+            <div key={f.key} className="px-4 py-3">
+              <Toggle
+                checked={Boolean(flags[f.key])}
+                disabled={busy === f.key}
+                label={f.title}
+                hint={f.text}
+                onChange={(on) => {
+                  setBusy(f.key);
+                  apiRequest<Record<string, boolean>>(`/api/v1/admin/features/${f.key}`, { method: "PUT", body: { enabled: on } })
+                    .then((r) => {
+                      setFlags(r);
+                      toast(`${f.title} ${on ? "turned on" : "turned off"}`);
+                    })
+                    .catch((e) => toast(e instanceof Error ? e.message : "Couldn't change it", "error"))
+                    .finally(() => setBusy(null));
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 

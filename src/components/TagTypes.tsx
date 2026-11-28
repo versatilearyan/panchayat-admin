@@ -5,7 +5,7 @@ import { apiRequest, apiUpload } from "../lib/api";
 import { Badge, Button, Card, Loading, Toggle } from "./ui";
 import { MediaPreview, UploadSlot } from "./MediaParts";
 
-type TagType = { id: string; label: string; one: string; emoji: string; tint: string; deep: string; imageUrl?: string | null; animationUrl?: string | null; sortOrder: number; active: boolean };
+type TagType = { id: string; label: string; one: string; emoji: string; tint: string; deep: string; imageUrl?: string | null; animationUrl?: string | null; sortOrder: number; active: boolean; sizePct?: number };
 
 const base = "/api/v1/admin/tags/types";
 const msg = (e: unknown, d: string) => (e instanceof Error ? e.message : d);
@@ -101,7 +101,7 @@ function TagRow({ t, canSave, onChanged }: { t: TagType; canSave: boolean; onCha
   const { toast } = useAdmin();
   const [f, setF] = useState(t);
   useEffect(() => setF(t), [t]);
-  const dirty = f.label !== t.label || f.one !== t.one || f.emoji !== t.emoji || f.tint !== t.tint || f.deep !== t.deep || f.sortOrder !== t.sortOrder;
+  const dirty = f.label !== t.label || f.one !== t.one || f.emoji !== t.emoji || f.tint !== t.tint || f.deep !== t.deep || f.sortOrder !== t.sortOrder || (f.sizePct ?? 100) !== (t.sizePct ?? 100);
 
   const patch = async (body: Partial<TagType>, ok: string) => {
     try {
@@ -195,8 +195,17 @@ function TagRow({ t, canSave, onChanged }: { t: TagType; canSave: boolean; onCha
             Deep colour
             <input type="color" className="mt-1 block h-9 w-16" value={f.deep} onChange={(e) => setF({ ...f, deep: e.target.value })} />
           </label>
+          <label className="text-xs font-semibold sm:col-span-2">
+            Size on seats: {f.sizePct ?? 100}%
+            <input type="range" min={50} max={200} step={5} className="mt-2 block w-full accent-[#e7bc72]" value={f.sizePct ?? 100} onChange={(e) => setF({ ...f, sizePct: Number(e.target.value) })} aria-label="Tag size on seats" />
+            <span className="mt-1 flex justify-between text-[10px] font-normal text-muted">
+              <span>Small (50%)</span>
+              <span>Normal (100%)</span>
+              <span>Big (200%)</span>
+            </span>
+          </label>
           <div className="flex items-end sm:col-span-2">
-            <Button variant="gold" size="sm" disabled={!dirty} onClick={() => void patch({ label: f.label, one: f.one, emoji: f.emoji, tint: f.tint, deep: f.deep, sortOrder: f.sortOrder }, "Saved")}>
+            <Button variant="gold" size="sm" disabled={!dirty} onClick={() => void patch({ label: f.label, one: f.one, emoji: f.emoji, tint: f.tint, deep: f.deep, sortOrder: f.sortOrder, sizePct: f.sizePct ?? 100 }, "Saved")}>
               Save changes
             </Button>
           </div>
