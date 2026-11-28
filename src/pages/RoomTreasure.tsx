@@ -1,6 +1,6 @@
 /**
  * Room treasure ("Daily Task" in a voice room), live backend:
- *  - Boxes open as a person spends time in voice rooms today (India time). Each box has the minutes it needs, its coins, and can be VIP only.
+ *  - Boxes open one after another as a person spends time in voice rooms today (India time): a box's minutes count from when the box before it was opened. Each box has its minutes, its coins, and can be VIP only.
  *  - Following a room, sending a gift and sending a message each take a few minutes off the wait (once a day). 0 hides that task.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -114,7 +114,7 @@ function BoxesCard({ boxes, onChanged, toast }: { boxes: Box[]; onChanged: (d: A
   };
   return (
     <Card title={`${boxes.length} boxes`}>
-      <p className="px-4 pt-3 text-xs text-muted">Normal boxes and VIP-only boxes each open in order of their minutes. A person opens each box once a day. Time counts only while they are in an open voice room.</p>
+      <p className="px-4 pt-3 text-xs text-muted">Boxes open one after another (normal and VIP-only rows each in order, smallest minutes first): a box&apos;s minutes start counting only after the box before it is opened. Coins = what the box gives. A person opens each box once a day. Time counts only while they are in an open voice room.</p>
       {!boxes.length ? (
         <Empty>No boxes yet. Add one below.</Empty>
       ) : (
