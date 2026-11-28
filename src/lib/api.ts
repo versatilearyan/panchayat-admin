@@ -151,6 +151,16 @@ export async function apiBlobUrl(path: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
+/** A signed-in call with extra headers (e.g. the private-chat access session); returns the raw response, never cached. */
+export async function apiFetch(path: string, { method = "GET", headers = {} }: { method?: string; headers?: Record<string, string> } = {}): Promise<Response> {
+  if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, { method, headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true", ...headers }, cache: "no-store" });
+  } catch {
+    throw new ApiError(MESSAGES.network, 0, "network");
+  }
+}
+
 export async function apiRequest<T>(path: string, { method = "GET", body, auth = true }: RequestOptions = {}): Promise<T> {
   if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
 

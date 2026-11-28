@@ -17,6 +17,7 @@ import { FestivalsPage } from "./pages/Festivals";
 import { ReportsPage } from "./pages/Reports";
 import { MomentsPage } from "./pages/Moments";
 import { ModerationPage } from "./pages/Moderation";
+import { PrivateChatsPage } from "./pages/PrivateChats";
 import { ActivityPage } from "./pages/Activity";
 import { GiftsPage } from "./pages/Gifts";
 import { GiftsLivePage } from "./pages/GiftsLive";
@@ -96,6 +97,7 @@ const NAV: { page: Page; label: string; icon: typeof Users; child?: boolean }[] 
   { page: "reports", label: "Reports", icon: Flag },
   { page: "moments", label: "Moments", icon: Image },
   { page: "moderation", label: "Moderation", icon: ShieldAlert },
+  { page: "privateChats", label: "Private chat access", icon: Lock },
   { page: "gifts", label: "Gifts", icon: Gift },
   { page: "shop", label: "Shop items", icon: ShoppingBag },
   { page: "cpCouples", label: "CP couples", icon: Gem, child: true },
@@ -144,6 +146,7 @@ const PAGE_VIEW: Record<Page, ComponentType> = {
   reports: ReportsPage,
   moments: MomentsPage,
   moderation: ModerationPage,
+  privateChats: PrivateChatsPage,
   // With the backend connected, gifts are the server's; otherwise the demo page
   gifts: BACKEND_ENABLED ? GiftsLivePage : GiftsPage,
   rewards: SpendRewardsPage,
