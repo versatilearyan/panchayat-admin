@@ -243,7 +243,7 @@ function Live() {
                 Machine ID
               </label>
               <input id="gm" className="field h-9 w-28 py-1" inputMode="numeric" value={machine} onChange={(e) => setMachine(Number(e.target.value.replace(/\D/g, "")) || 1)} />
-              <p className="mt-1 text-xs text-muted">Kinds: COINS = the player's gold, FUNDS = Parivar fund, GIFT_CARD = a gift in the winner's Bag, WEAPON = extra Chori attempts for the Parivar (Amount = how many), BARRIER = Kavach, CHEST = a chest that goes into the Family Treasure (to claim and unlock; the Leader or a Deputy sends it), CARD = Gacha ticket(s), ITEM = frame / chat bubble / entry animation for Amount days (create the item in Spend rewards first). Weight is the share of the chance: a reward with weight 10 among a total of 1000 is won 1% of the time. The app shows these chances to players.</p>
+              <p className="mt-1 text-xs text-muted">Kinds: COINS = the player's gold, DIAMONDS = diamonds (Amount), VIP_CARD = VIP for Amount days, COLLECTIBLE = a Parivar library item (Item ID; Valid days, 7 if empty), FUNDS = Parivar fund, GIFT_CARD = a gift in the winner's Bag, WEAPON = extra Chori attempts for the Parivar (Amount = how many), BARRIER = Kavach, CHEST = a chest that goes into the Family Treasure (to claim and unlock; the Leader or a Deputy sends it), CARD = Gacha ticket(s), ITEM = frame / chat bubble / entry animation for Amount days (create the item in Spend rewards first). Weight is the share of the chance: a reward with weight 10 among a total of 1000 is won 1% of the time. The app shows these chances to players.</p>
             </div>
           </Card>
           <ConfigTable
@@ -254,13 +254,13 @@ function Live() {
             canSave={canSave}
             deletable
             cols={[
-              { key: "kind", label: "Kind", type: "enum", options: ["COINS", "FUNDS", "CHARM", "CHEST", "CARD", "BARRIER", "GIFT_CARD", "WEAPON", "ITEM"] },
-              { key: "ref", label: "Item ID", type: "int", hint: "CHEST: Family Treasure chest type ID (Gacha chests go into the Family Treasure; see Family Treasure tiers). BARRIER (Kavach): barrier ID. ITEM: the ID of a frame / chat bubble / entry animation made in Spend rewards. Others: 0" },
+              { key: "kind", label: "Kind", type: "enum", options: ["COINS", "DIAMONDS", "FUNDS", "CHARM", "GIFT_CARD", "VIP_CARD", "COLLECTIBLE", "CHEST", "CARD", "BARRIER", "WEAPON", "ITEM"] },
+              { key: "ref", label: "Item ID", type: "int", hint: "COLLECTIBLE: a Parivar library item ID (frame, decoration, legendary / mythical item). CHEST: Family Treasure chest type ID (Gacha chests go into the Family Treasure; see Family Treasure tiers). BARRIER (Kavach): barrier ID. ITEM: the ID of a frame / chat bubble / entry animation made in Spend rewards. Others: 0" },
               { key: "giftId", label: "Gift ID", type: "text", width: "130px", hint: "GIFT_CARD only: which gift the card gives" },
               { key: "amount", label: "Amount", type: "int" },
               { key: "weight", label: "Weight", type: "int" },
               { key: "validDays", label: "Valid days", type: "int", hint: "How many days a gift card or item lasts after it is won. 0 = never runs out (items: their own length)." },
-              { key: "rarity", label: "Rarity", type: "enum", options: ["COMMON", "RARE", "EPIC", "LEGENDARY"] },
+              { key: "rarity", label: "Rarity", type: "enum", options: ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHICAL"] },
               { key: "label", label: "Label", type: "text" },
               { key: "imageUrl", label: "Image URL", type: "text", width: "160px" },
               { key: "active", label: "On", type: "bool" },
