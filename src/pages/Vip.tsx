@@ -6,8 +6,8 @@
  * reloads the user's status from the server. Expiry dates and balances always come from
  * the server; the panel never works them out.
  */
-import { useCallback, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, CalendarPlus, Crown, MinusCircle, PlusCircle, RotateCcw, Search, ShieldOff, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { AlertTriangle, CalendarMinus, CalendarPlus, Crown, MinusCircle, PlusCircle, RotateCcw, Search, ShieldOff, Sparkles } from "lucide-react";
 import { BACKEND_ENABLED } from "../config/api";
 import { useAdmin } from "../context";
 import { ApiError } from "../lib/api";
@@ -16,12 +16,15 @@ import { Badge, Button, Card, Empty, ErrorNote, fmtCoins, fmtDate, Loading, Page
 import { ConfirmDialog, Field, NeedsBackend, wholeNumber } from "../components/WalletParts";
 import { adminVipService, vipOutcomeUnknown, type VipStatus } from "../services/adminVipService";
 
-type Op = "grant" | "extend" | "revoke" | "credit" | "debit";
+type Op = "grant" | "extend" | "reduce" | "revoke" | "credit" | "debit" | "level" | "clearLevel";
 type Pending = { op: Op; value?: number };
 
 const OP: Record<Op, { title: string; done: string; field?: "days" | "points"; variant: "ok" | "gold" | "danger" | "primary" }> = {
   grant: { title: "Grant VIP", done: "VIP granted", field: "days", variant: "gold" },
   extend: { title: "Extend VIP", done: "VIP extended", field: "days", variant: "gold" },
+  reduce: { title: "Reduce VIP", done: "VIP days taken off", field: "days", variant: "danger" },
+  level: { title: "Set VIP level", done: "VIP level set", variant: "gold" },
+  clearLevel: { title: "Use the points level", done: "VIP level back to the points level", variant: "primary" },
   revoke: { title: "Revoke VIP", done: "VIP revoked", variant: "danger" },
   credit: { title: "Credit VIP points", done: "VIP points credited", field: "points", variant: "ok" },
   debit: { title: "Debit VIP points", done: "VIP points debited", field: "points", variant: "danger" },
@@ -35,6 +38,12 @@ const isPast = (at?: string) => {
   const t = at ? Date.parse(at) : NaN;
   return Number.isFinite(t) && t <= Date.now();
 };
+
+/** Another page (Users) opens VIP Management on one user: it is loaded as soon as the page shows. */
+let openOnArrival: number | null = null;
+export function openVipFor(id: number) {
+  openOnArrival = id;
+}
 
 export function VipPage() {
   if (!BACKEND_ENABLED)
@@ -75,6 +84,16 @@ function VipLive() {
     }
   }, []);
 
+  // Opened from the Users list: show that user straight away
+  useEffect(() => {
+    const id = openOnArrival;
+    openOnArrival = null;
+    if (id === null) return;
+    setTyped(String(id));
+    setUserId(id);
+    void load(id);
+  }, [load]);
+
   const view = (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -103,6 +122,12 @@ function VipLive() {
           ? await adminVipService.grant(userId, value!)
           : op === "extend"
             ? await adminVipService.extend(userId, value!)
+            : op === "reduce"
+              ? await adminVipService.reduce(userId, value!)
+              : op === "level"
+                ? await adminVipService.setLevel(userId, value!)
+                : op === "clearLevel"
+                  ? await adminVipService.clearLevel(userId)
             : op === "revoke"
               ? await adminVipService.revoke(userId)
               : op === "credit"
@@ -190,6 +215,19 @@ function VipLive() {
                     disabled={busy}
                     onSubmit={(n) => ask({ op: "extend", value: n })}
                   />
+                  <AmountForm
+                    key={`reduce-${round}`}
+                    id="vip-reduce"
+                    label="Reduce VIP by (days)"
+                    hint="Takes days off an active VIP. If no time is left, the VIP ends."
+                    button="Reduce VIP"
+                    variant="danger"
+                    icon={<CalendarMinus className="h-4 w-4" />}
+                    kind="days"
+                    disabled={busy}
+                    onSubmit={(n) => ask({ op: "reduce", value: n })}
+                  />
+                  <LevelForm key={`level-${round}`} level={s.level} adminLevel={s.adminLevel} disabled={busy} onSet={(n) => ask({ op: "level", value: n })} onClear={() => ask({ op: "clearLevel" })} />
                   <div className="border-t border-line pt-4">
                     <Button variant="danger" className="w-full" disabled={busy} onClick={() => ask({ op: "revoke" })}>
                       <ShieldOff className="h-4 w-4" /> Revoke VIP
@@ -257,6 +295,13 @@ function VipLive() {
                     ? "The server sets the new expiry date."
                     : pending.op === "extend"
                       ? "The server works out the new expiry date."
+                      : pending.op === "reduce"
+                        ? "These days come off the expiry date. If no time is left, the VIP ends right away."
+                        : pending.op === "level"
+                          ? `The VIP level becomes ${pending.value}, whatever the VIP points say, until you change it back.`
+                          : pending.op === "clearLevel"
+                            ? "The VIP level goes back to the one worked out from VIP points."
+
                       : "The server adds these points to the user's balance."}
             </p>
           </>
@@ -349,6 +394,36 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
     <div>
       <dt className="label">{label}</dt>
       <dd className="text-sm text-cream">{children}</dd>
+    </div>
+  );
+}
+
+/** The VIP level: fix it at 1 to 11, or go back to the level from VIP points. */
+function LevelForm({ level, adminLevel, disabled, onSet, onClear }: { level?: number; adminLevel?: number | null; disabled: boolean; onSet: (n: number) => void; onClear: () => void }) {
+  const [v, setV] = useState<number>(adminLevel ?? level ?? 1);
+  return (
+    <div className="border-t border-line pt-4">
+      <p className="label">VIP level</p>
+      <p className="mb-2 text-xs text-muted">
+        Now: <b className="text-cream">{level ? `VIP ${level}` : "—"}</b> {adminLevel ? `(fixed by admin at ${adminLevel})` : "(from VIP points)"}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <select className="field h-10 w-32" value={v} onChange={(e) => setV(Number(e.target.value))} disabled={disabled} aria-label="VIP level">
+          {Array.from({ length: 11 }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              VIP {n}
+            </option>
+          ))}
+        </select>
+        <Button variant="gold" disabled={disabled} onClick={() => onSet(v)}>
+          <Crown className="h-4 w-4" /> Set level
+        </Button>
+        {adminLevel ? (
+          <Button disabled={disabled} onClick={onClear}>
+            <RotateCcw className="h-4 w-4" /> Back to points level
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

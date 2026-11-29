@@ -4,7 +4,8 @@
  * and Super Admins.
  */
 import { useEffect, useState } from "react";
-import { Ban, Gift, MinusCircle, RefreshCw, MessageSquareOff, ShieldCheck, Trash2 } from "lucide-react";
+import { Ban, Crown, Gift, MinusCircle, RefreshCw, MessageSquareOff, ShieldCheck, Trash2 } from "lucide-react";
+import { openVipFor } from "./Vip";
 import { useAdmin } from "../context";
 import { Avatar, Badge, Button, Card, Chips, Empty, fmtCoins, Loading, PageHeader } from "../components/ui";
 import { Pager } from "../components/WalletParts";
@@ -38,7 +39,7 @@ function Tile({ label, value, sub, live }: { label: string; value: number; sub?:
 }
 
 export function UsersLivePage() {
-  const { version, changed, toast } = useAdmin();
+  const { version, changed, toast, go } = useAdmin();
   const [banUser, setBanUser] = useState<AppUser | null>(null);
   const [packetUser, setPacketUser] = useState<AppUser | null>(null);
   const [removeUser, setRemoveUser] = useState<AppUser | null>(null);
@@ -221,6 +222,17 @@ export function UsersLivePage() {
                         </Button>
                         <Button size="sm" variant="danger" onClick={() => setDeleteUser(u)} aria-label={`Delete ${u.name ?? "user"}'s account`}>
                           <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="gold"
+                          onClick={() => {
+                            openVipFor(Number(u.id));
+                            go("vip");
+                          }}
+                          aria-label={`Manage ${u.name ?? "user"}'s VIP`}
+                        >
+                          <Crown className="h-3.5 w-3.5" /> VIP
                         </Button>
                         <Button size="sm" onClick={() => setPacketUser(u)} aria-label={`Give ${u.name ?? "user"} a red packet`}>
                           <Gift className="h-3.5 w-3.5" /> Red packet

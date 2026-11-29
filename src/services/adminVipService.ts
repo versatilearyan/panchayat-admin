@@ -28,6 +28,9 @@ export type VipStatus = {
   /** ISO date-time, or undefined when there's no expiry (never had VIP, or revoked). */
   expiresAt?: string;
   points?: number;
+  /** The VIP level now, and the one the admin fixed (null = worked out from VIP points). */
+  level?: number;
+  adminLevel?: number | null;
   message?: string;
   /** Every plain field in the reply, by its real name, for checking against the DTO. */
   fields: [string, string][];
@@ -62,6 +65,8 @@ export function toVipStatus(raw: unknown): VipStatus | null {
     active: first(bool, ACTIVE_KEYS),
     expiresAt: first(str, EXPIRY_KEYS),
     points: first(num, POINTS_KEYS),
+    level: num(d.vipLevel),
+    adminLevel: d.adminVipLevel === null ? null : num(d.adminVipLevel),
     message: str(top.message) ?? str(d.message),
     fields,
   };
@@ -78,7 +83,7 @@ function explain(e: unknown): never {
   throw e;
 }
 
-const call = async (p: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown) => {
+const call = async (p: string, method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown) => {
   try {
     return toVipStatus(await apiRequest<unknown>(p, { method, body }));
   } catch (e) {
@@ -95,6 +100,9 @@ export const adminVipService = {
   grant: (userId: number, durationDays: number) => call(`${path(userId)}/grant`, "POST", { durationDays }),
   extend: (userId: number, durationDays: number) => call(`${path(userId)}/extend`, "PATCH", { durationDays }),
   revoke: (userId: number) => call(path(userId), "DELETE"),
+  reduce: (userId: number, durationDays: number) => call(`${path(userId)}/reduce`, "PATCH", { durationDays }),
+  setLevel: (userId: number, vipLevel: number) => call(`${path(userId)}/level`, "PUT", { vipLevel }),
+  clearLevel: (userId: number) => call(`${path(userId)}/level`, "DELETE"),
   creditPoints: (userId: number, amount: number) => call(`${path(userId)}/points/credit`, "POST", { amount }),
   debitPoints: (userId: number, amount: number) => call(`${path(userId)}/points/debit`, "POST", { amount }),
 };
