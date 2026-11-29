@@ -31,7 +31,7 @@ type SvgaState = "loading" | "playing" | "ended" | "error";
  * Plays an SVGA file on a canvas, the way the app shows a gift.
  * `src` is a ref or a blob URL. Calls onError when the file can't be read.
  */
-export function SvgaPlayer({ src, className = "", loop = false, onError }: { src?: FileRef | string; className?: string; loop?: boolean; onError?: (msg: string) => void }) {
+export function SvgaPlayer({ src, className = "", loop = false, onError, bare = false }: { src?: FileRef | string; className?: string; loop?: boolean; onError?: (msg: string) => void; /** No background or ring: drawn over something (a preview in place). */ bare?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<Player | null>(null);
   const [state, setState] = useState<SvgaState>("loading");
@@ -74,7 +74,7 @@ export function SvgaPlayer({ src, className = "", loop = false, onError }: { src
   };
 
   return (
-    <div className={`relative grid place-items-center overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_40%,#2a2030,#111114_70%)] ring-1 ring-line ${className}`}>
+    <div className={`relative grid place-items-center overflow-hidden ${bare ? "" : "rounded-2xl bg-[radial-gradient(circle_at_50%_40%,#2a2030,#111114_70%)] ring-1 ring-line"} ${className}`}>
       <canvas ref={canvas} className="h-full w-full object-contain" />
       {state === "loading" ? <Loader2 className="absolute h-6 w-6 animate-spin text-muted" aria-label="Loading animation" /> : null}
       {state === "error" ? <p className="absolute px-4 text-center text-xs text-[#ff9095]">Can't play this SVGA</p> : null}

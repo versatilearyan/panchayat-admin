@@ -190,7 +190,7 @@ export type Upload<T> = { promise: Promise<T>; abort: () => void };
  * Uses XMLHttpRequest because fetch can't report upload progress. Content-Type is left
  * to the browser so it adds the multipart boundary.
  */
-export function apiUpload<T>(path: string, form: FormData, onProgress?: (fraction: number) => void): Upload<T> {
+export function apiUpload<T>(path: string, form: FormData, onProgress?: (fraction: number) => void, method: "POST" | "PUT" = "POST"): Upload<T> {
   let xhr: XMLHttpRequest | null = null;
   const promise = new Promise<T>((resolve, reject) => {
     if (!BACKEND_ENABLED) return reject(new ApiError(NOT_CONFIGURED, 0, "network"));
@@ -202,7 +202,7 @@ export function apiUpload<T>(path: string, form: FormData, onProgress?: (fractio
     }
     const req = new XMLHttpRequest();
     xhr = req;
-    req.open("POST", `${API_BASE_URL}${path}`);
+    req.open(method, `${API_BASE_URL}${path}`);
     // Big SVGA and MP4 files (up to 100 MB) can take a while on a slow connection
     req.timeout = 600_000;
     req.setRequestHeader("Accept", "application/json");

@@ -35,6 +35,7 @@ import { VipPage } from "./pages/Vip";
 import { VipCosmeticsPage } from "./pages/VipCosmetics";
 import { VipPlansPage } from "./pages/VipPlans";
 import { CpRingsPage } from "./pages/CpRings";
+import { CpRoomPassPage } from "./pages/CpRoomPass";
 import { CpCouplesPage } from "./pages/CpCouples";
 import { RoomTreasurePage } from "./pages/RoomTreasure";
 import { ReferralsPage } from "./pages/Referrals";
@@ -102,6 +103,7 @@ const NAV: { page: Page; label: string; icon: typeof Users; child?: boolean }[] 
   { page: "shop", label: "Shop items", icon: ShoppingBag },
   { page: "cpCouples", label: "CP couples", icon: Gem, child: true },
   { page: "cpRings", label: "CP ring charm", icon: Gem, child: true },
+  { page: "cpRoomPass", label: "CP Room Pass", icon: Gem, child: true },
   { page: "coinPacks", label: "Coin packs", icon: Coins },
   { page: "manualTopups", label: "Manual top-ups", icon: Landmark, child: true },
   { page: "paymentTickets", label: "Payment tickets", icon: MessagesSquare, child: true },
@@ -157,6 +159,7 @@ const PAGE_VIEW: Record<Page, ComponentType> = {
   shop: ShopPage,
   cpCouples: CpCouplesPage,
   cpRings: CpRingsPage,
+  cpRoomPass: CpRoomPassPage,
   coinPacks: CoinPacksPage,
   manualTopups: ManualTopupsPage,
   paymentTickets: PaymentTicketsPage,
