@@ -1,6 +1,6 @@
 /** Gift categories: add your own, including VIP gifts (only VIP can send) and CP gifts (only to your CP partner). */
 import { useCallback, useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useAdmin } from "../context";
 import { apiRequest } from "../lib/api";
 import { Badge, Button, Chips, ErrorNote, Modal } from "./ui";
@@ -60,6 +60,17 @@ export function GiftCategoriesDialog({ open, onClose, cats, onChanged }: { open:
     }
   };
 
+  /** Move the tab left/right in the app (up/down here). */
+  const update = async (c: GiftCategory, body: { move: number }, done?: string) => {
+    try {
+      await apiRequest(`${base}/${encodeURIComponent(c.name)}`, { method: "PUT", body });
+      if (done) toast(done);
+      onChanged();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save it", "error");
+    }
+  };
+
   return (
     <Modal open={open} onClose={onClose} title="Gift categories" wide>
       <div className="space-y-5">
@@ -85,8 +96,16 @@ export function GiftCategoriesDialog({ open, onClose, cats, onChanged }: { open:
           </Button>
         </div>
         <ul className="divide-y divide-line rounded-2xl ring-1 ring-line">
-          {cats.map((c) => (
-            <li key={c.name} className="flex items-center gap-3 px-4 py-2.5">
+          {cats.map((c, i) => (
+            <li key={c.name} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+              <span className="flex flex-col">
+                <button type="button" className="text-muted hover:text-cream disabled:opacity-30" disabled={i === 0} onClick={() => void update(c, { move: -1 })} aria-label={`Move ${c.name} up`}>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+                <button type="button" className="text-muted hover:text-cream disabled:opacity-30" disabled={i === cats.length - 1} onClick={() => void update(c, { move: 1 })} aria-label={`Move ${c.name} down`}>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </button>
+              </span>
               <span className="min-w-0 flex-1 font-semibold">{c.name}</span>
               <Badge tone={c.kind === "VIP" ? "gold" : c.kind === "CP" ? "coral" : "muted"}>{c.kind === "NORMAL" ? "Everyone" : c.kind === "VIP" ? "VIP only" : "CP partner only"}</Badge>
               <Button size="sm" variant="danger" onClick={() => void remove(c)} aria-label={`Remove ${c.name}`}>
@@ -95,7 +114,7 @@ export function GiftCategoriesDialog({ open, onClose, cats, onChanged }: { open:
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">A category with gifts in it can't be removed: move its gifts to another category first.</p>
+        <p className="text-xs text-muted">The arrows set the tab order in the app. A category with gifts in it can't be removed: move its gifts to another category first.</p>
       </div>
     </Modal>
   );

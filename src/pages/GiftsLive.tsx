@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Coins, Pencil, Plus, Trash2 } from "lucide-react";
 import { useAdmin } from "../context";
-import { apiRequest } from "../lib/api";
+import { apiRequest, apiUpload } from "../lib/api";
 import { Badge, Button, Card, Chips, Empty, fmtCoins, Loading, Modal, NumberField, PageHeader, Toggle } from "../components/ui";
 import { ConfirmDialog, Field, ListProblem, SearchBox, useList } from "../components/WalletParts";
 import { TagTypesCard } from "../components/TagTypes";
@@ -101,6 +101,63 @@ export function GiftsLivePage() {
       toast(level ? `Now unlocks at VIP${level}` : "Anyone can send it now");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't save");
+    }
+  };
+
+  // Per gift: an extra perk line ("VR Bullet Screen") and an Avatar Frame the sender gets in their Bag
+  type Perk = { frameUrl?: string | null; frameDays?: number | null; perk?: string | null };
+  const [perks, setPerks] = useState<Record<string, Perk>>({});
+  const loadPerks = () =>
+    apiRequest<Record<string, Perk>>("/api/v1/admin/manage/gifts/perks")
+      .then((m) => setPerks(m ?? {}))
+      .catch(() => undefined);
+  useEffect(() => {
+    void loadPerks();
+  }, [version]);
+  const [frameBusy, setFrameBusy] = useState<string | null>(null);
+  const savePerk = async (id: string, text: string) => {
+    if (text === (perks[id]?.perk ?? "")) return;
+    try {
+      await apiRequest(`/api/v1/admin/manage/gifts/${encodeURIComponent(id)}/perk`, { method: "PUT", body: { text } });
+      toast(text ? "Perk line saved" : "Perk line removed");
+      void loadPerks();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save");
+    }
+  };
+  const uploadFrame = async (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("days", String(perks[id]?.frameDays ?? 7));
+    setFrameBusy(id);
+    try {
+      await apiUpload(`/api/v1/admin/manage/gifts/${encodeURIComponent(id)}/frame`, form).promise;
+      toast("Avatar Frame added to this gift");
+      void loadPerks();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't upload the frame");
+    } finally {
+      setFrameBusy(null);
+    }
+  };
+  const saveFrameDays = async (id: string, raw: string) => {
+    const days = Number(raw);
+    if (!days || days === perks[id]?.frameDays) return;
+    try {
+      await apiRequest(`/api/v1/admin/manage/gifts/${encodeURIComponent(id)}/frame`, { method: "PUT", body: { days } });
+      toast(`Frame now lasts ${days} days per gift`);
+      void loadPerks();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save");
+    }
+  };
+  const removeFrame = async (id: string) => {
+    try {
+      await apiRequest(`/api/v1/admin/manage/gifts/${encodeURIComponent(id)}/frame`, { method: "DELETE" });
+      toast("Frame removed from this gift");
+      void loadPerks();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't remove it");
     }
   };
 
@@ -197,6 +254,54 @@ export function GiftsLivePage() {
                     </select>
                     <span className="text-[11px] text-muted">badge + lock in the gift panel</span>
                   </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="w-[70px] text-xs font-semibold text-muted">Perk line</span>
+                    <input
+                      key={perks[g.id]?.perk ?? ""}
+                      className="field h-8 min-w-0 flex-1 text-xs"
+                      maxLength={60}
+                      placeholder="e.g. VR Bullet Screen (optional)"
+                      defaultValue={perks[g.id]?.perk ?? ""}
+                      onBlur={(e) => void savePerk(g.id, e.target.value.trim())}
+                      aria-label={`Perk line for ${g.name}`}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="w-[70px] text-xs font-semibold text-muted">Avatar Frame</span>
+                    {perks[g.id]?.frameUrl ? (
+                      <>
+                        <Badge tone="gold">Frame on</Badge>
+                        <input
+                          key={perks[g.id]?.frameDays ?? 7}
+                          className="field h-8 w-16 text-xs"
+                          inputMode="numeric"
+                          defaultValue={perks[g.id]?.frameDays ?? 7}
+                          onBlur={(e) => void saveFrameDays(g.id, e.target.value.replace(/\D/g, ""))}
+                          aria-label={`Frame days for ${g.name}`}
+                        />
+                        <span className="text-[11px] text-muted">days per gift</span>
+                        <Button size="sm" variant="danger" onClick={() => void removeFrame(g.id)} aria-label={`Remove frame from ${g.name}`}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-muted">None</span>
+                    )}
+                    <label className={`cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-line ${frameBusy === g.id ? "pointer-events-none opacity-50" : ""}`}>
+                      {frameBusy === g.id ? "Uploading…" : perks[g.id]?.frameUrl ? "Replace .svga" : "Add frame .svga"}
+                      <input
+                        type="file"
+                        accept=".svga"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (f) void uploadFrame(g.id, f);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">The sender gets the frame in their Bag (days × gifts sent). The app shows it with Charm and coins above the gifts.</p>
                 </div>
                 <div className="flex shrink-0 flex-col gap-1.5">
                   <Button size="sm" onClick={() => setDialog({ kind: "edit", id: g.id })} aria-label={`Edit ${g.name}`}>
