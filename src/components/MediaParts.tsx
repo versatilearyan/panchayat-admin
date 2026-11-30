@@ -54,7 +54,10 @@ export function MediaPreview({ media, size = 64, loop = true }: { media: Media; 
 /** Why a file can't be used here, or null. */
 export function fileProblem(file: File, exts: string[]): string | null {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  if (!exts.includes(ext)) return `“${file.name}” isn't ${exts.map((e) => e.toUpperCase()).join(", ")}.`;
+  // The allowed list may be written in any case ("PNG" or "png"); .jpeg counts as JPG
+  const allowed = exts.map((e) => e.toLowerCase());
+  if (allowed.includes("jpg") && !allowed.includes("jpeg")) allowed.push("jpeg");
+  if (!allowed.includes(ext)) return `“${file.name}” isn't ${exts.map((e) => e.toUpperCase()).join(", ")}.`;
   if (file.size === 0) return `“${file.name}” is empty.`;
   const max = MAX_MB[ext] ?? 5;
   if (file.size > max * 1024 * 1024) return `“${file.name}” is ${(file.size / 1024 / 1024).toFixed(1)} MB. ${ext.toUpperCase()} files can be up to ${max} MB.`;
