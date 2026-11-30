@@ -82,6 +82,28 @@ export function GiftsLivePage() {
       toast(e instanceof Error ? e.message : "Couldn't save");
     }
   };
+  // The VIP level a gift needs (VIP 3, VIP 5 ...): it unlocks level by level in the app
+  const [vipLevels, setVipLevels] = useState<Record<string, number>>({});
+  useEffect(() => {
+    apiRequest<Record<string, number>>("/api/v1/admin/manage/gifts/vip-levels")
+      .then((m) => setVipLevels(m ?? {}))
+      .catch(() => undefined);
+  }, [version]);
+  const saveVipLevel = async (id: string, level: number | null) => {
+    setVipLevels((m) => {
+      const n = { ...m };
+      if (level) n[id] = level;
+      else delete n[id];
+      return n;
+    });
+    try {
+      await apiRequest(`/api/v1/admin/manage/gifts/${encodeURIComponent(id)}/vip-level`, { method: "PUT", body: { vipLevel: level } });
+      toast(level ? `Now unlocks at VIP${level}` : "Anyone can send it now");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save");
+    }
+  };
+
   const setAnnounce = async (id: string, on: boolean) => {
     setAnnounced((s) => {
       const n = new Set(s);
@@ -162,6 +184,18 @@ export function GiftsLivePage() {
                   </div>
                   <div className="mt-2">
                     <Toggle checked={announced.has(g.id)} onChange={(v) => void setAnnounce(g.id, v)} label="Server notification" hint="Everyone sees a banner when someone sends it" />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="w-[70px] text-xs font-semibold text-muted">VIP unlock</span>
+                    <select className="field h-8 w-36 text-xs" value={vipLevels[g.id] ?? ""} onChange={(e) => void saveVipLevel(g.id, e.target.value ? Number(e.target.value) : null)} aria-label={`VIP level needed for ${g.name}`}>
+                      <option value="">Anyone (no VIP)</option>
+                      {Array.from({ length: 11 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>
+                          VIP{n} and above
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-[11px] text-muted">badge + lock in the gift panel</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col gap-1.5">
