@@ -271,6 +271,12 @@ function PhotoButton({ conv, msg, token }: { conv: string; msg: string; token: s
   );
 }
 
+async function sessionFetchAudit<T>(path: string, token: string): Promise<T> {
+  const res = await apiFetch(path, { headers: { "X-Audit-Session": token, Accept: "application/json" } });
+  if (!res.ok) throw new Error("The audit log view ended");
+  return (await res.json()) as T;
+}
+
 async function sessionFetch<T>(path: string, token: string): Promise<T> {
   const res = await apiFetch(path, { headers: { "X-Access-Session": token, Accept: "application/json" } });
   const text = await res.text();
@@ -286,17 +292,69 @@ async function sessionFetch<T>(path: string, token: string): Promise<T> {
   return JSON.parse(text) as T;
 }
 
+/** The audit log opens only with an authenticator code (a 10-minute view, kept only in this tab's memory). */
 function AuditTab() {
+  const [view, setView] = useState<{ token: string; until: number } | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await apiRequest<{ session: string; expiresAt: string }>(`${base}/audit/session`, { method: "POST", body: { code: code.trim() } });
+      setView({ token: r.session, until: Date.parse(r.expiresAt) });
+      setCode("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't open the audit log");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!view || view.until < Date.now()) {
+    return (
+      <Card title="Audit log (append-only)">
+        <div className="max-w-sm space-y-3 p-4">
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <Lock className="h-4 w-4" /> Enter the 6-digit code from your authenticator app to open the audit log. It stays open for 10 minutes.
+          </p>
+          <input
+            className="field h-10 w-full tracking-[0.3em]"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && code.length === 6) void open();
+            }}
+            aria-label="Authenticator code"
+          />
+          {error ? <ErrorNote>{error}</ErrorNote> : null}
+          <Button variant="gold" busy={busy} disabled={code.length !== 6} onClick={() => void open()}>
+            <KeyRound className="h-4 w-4" /> Open audit log
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+  return <AuditTable token={view.token} onEnd={() => setView(null)} />;
+}
+
+function AuditTable({ token, onEnd }: { token: string; onEnd: () => void }) {
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [check, setCheck] = useState<{ ok: boolean; checked: number; brokenAt?: string } | null>(null);
   const load = useCallback(() => {
-    apiRequest<AuditRow[]>(`${base}/audit?limit=200`).then(setRows).catch(() => setRows([]));
-  }, []);
+    sessionFetchAudit<AuditRow[]>(`${base}/audit?limit=200`, token)
+      .then(setRows)
+      .catch(() => onEnd());
+  }, [token, onEnd]);
   useEffect(load, [load]);
   return (
     <Card title="Audit log (append-only)">
       <div className="flex items-center gap-2 p-3">
-        <Button variant="soft" onClick={() => apiRequest<{ ok: boolean; checked: number; brokenAt?: string }>(`${base}/audit/verify`).then(setCheck)}>
+        <Button variant="soft" onClick={() => sessionFetchAudit<{ ok: boolean; checked: number; brokenAt?: string }>(`${base}/audit/verify`, token).then(setCheck).catch(() => onEnd())}>
           <ShieldCheck className="h-4 w-4" /> Check the chain
         </Button>
         <Button variant="ghost" onClick={load}>
