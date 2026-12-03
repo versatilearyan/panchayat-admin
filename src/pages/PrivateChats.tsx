@@ -415,7 +415,7 @@ function AuditTable({ token, onEnd }: { token: string; onEnd: () => void }) {
  * The panel-wide switch: ban / unban, restrictions, coins, red packets, internal IDs and resolving reports need
  * the authenticator code. Turning it on is free; turning it off needs a fresh code (both are logged).
  */
-function ActionCodeTab() {
+export function ActionCodeTab() {
   const { toast } = useAdmin();
   const [st, setSt] = useState<{ required: boolean; enrolled: boolean; canChange: boolean; unlockMinutes: number } | null>(null);
   const [asking, setAsking] = useState(false);

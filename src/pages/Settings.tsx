@@ -4,6 +4,7 @@ import { type AppSettings } from "../api";
 import { useAdmin } from "../context";
 import { BACKEND_ENABLED } from "../config/api";
 import { apiRequest } from "../lib/api";
+import { ActionCodeTab } from "./PrivateChats";
 import { Button, Card, ErrorNote, Loading, NumberField, PageHeader, timeAgo, Toggle, useLoad } from "../components/ui";
 
 type Draft = Omit<AppSettings, "updatedAt" | "updatedBy">;
@@ -21,6 +22,12 @@ export function SettingsPage() {
       {data ? <SettingsForm key={data.updatedAt} settings={data} /> : <Loading />}
       {BACKEND_ENABLED ? <MoveFromCloudinary /> : null}
       {BACKEND_ENABLED ? <SilentObserverCard /> : null}
+      {/* The authenticator code for sensitive actions: also on Private chat access → Code for actions */}
+      {BACKEND_ENABLED ? (
+        <div className="mt-5">
+          <ActionCodeTab />
+        </div>
+      ) : null}
     </>
   );
 }

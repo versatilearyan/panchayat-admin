@@ -12,7 +12,7 @@ import { Button, Card, Empty, ErrorNote, Loading, NumberField, PageHeader, Toggl
 import { NeedsBackend } from "../components/WalletParts";
 
 type Tasks = { enabled: boolean; activeMinutes: number; activeDays: number; roomMinutes: number; roomDays: number; deadlineDays: number };
-type Settings = { enabled: boolean; reward: number; welcomeGift: number; maxWelcomePerNetwork: number; blockSameNetworkGifts: boolean; oneAccountPerDevice: boolean; tasks: Tasks };
+type Settings = { enabled: boolean; reward: number; welcomeGift: number; maxWelcomePerNetwork: number; blockSameNetworkGifts: boolean; oneAccountPerDevice: boolean; tasks: Tasks; selfDeleteEnabled?: boolean; oneAccountPerNetwork?: boolean };
 type Stats = { total: number; today: number; week: number; coinsPaid: number; inviters: number; pending?: number; pendingCoins?: number; expired?: number };
 type Progress = { activeDaysDone: number; activeDays: number; hasRoom: boolean; roomDaysDone: number; roomDays: number; todayActiveMinutes: number; todayRoomMinutes: number; deadline?: string };
 type Top = { userId: string; publicId: string; name: string; friends: number; earned: number };
@@ -98,7 +98,7 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
     setBusy(true);
     try {
       onSaved(await apiRequest<Overview>(`${base}/settings`, { method: "PUT", body: { enabled: f.enabled, reward: n(f.reward), welcomeGift: n(f.welcomeGift), maxWelcomePerNetwork: n(f.maxWelcomePerNetwork), blockSameNetworkGifts: f.blockSameNetworkGifts, oneAccountPerDevice: f.oneAccountPerDevice, tasks: {
-        enabled: f.tasks.enabled, activeMinutes: n(f.tasks.activeMinutes), activeDays: n(f.tasks.activeDays), roomMinutes: n(f.tasks.roomMinutes), roomDays: n(f.tasks.roomDays), deadlineDays: n(f.tasks.deadlineDays) } } }));
+        enabled: f.tasks.enabled, activeMinutes: n(f.tasks.activeMinutes), activeDays: n(f.tasks.activeDays), roomMinutes: n(f.tasks.roomMinutes), roomDays: n(f.tasks.roomDays), deadlineDays: n(f.tasks.deadlineDays) }, selfDeleteEnabled: Boolean(f.selfDeleteEnabled), oneAccountPerNetwork: Boolean(f.oneAccountPerNetwork) } }));
       toast("Saved. The app shows the new rates right away.");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't save", "error");
@@ -176,6 +176,22 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
               label="One account per phone"
               hint="Someone who tries to open a second account on a phone that already has one is told to delete the first account. Signing in to an account that already exists always works."
             />
+            <div className="mt-4">
+              <Toggle
+                checked={Boolean(f.oneAccountPerNetwork)}
+                onChange={(v) => setF((x) => ({ ...x, oneAccountPerNetwork: v }))}
+                label="Also one account per internet connection (IP)"
+                hint="Stricter: a new account is refused if any account was already made from the same Wi-Fi or address. Careful: family members or a college on one Wi-Fi can't each open an account, and some mobile networks share one address among many strangers."
+              />
+            </div>
+            <div className="mt-4">
+              <Toggle
+                checked={Boolean(f.selfDeleteEnabled)}
+                onChange={(v) => setF((x) => ({ ...x, selfDeleteEnabled: v }))}
+                label={'"Delete my account" in the app'}
+                hint="On: people can delete their own account (Profile → Delete my account), and then open a new one on that phone. Off: the option is hidden; they can ask you from the Contact page. Google Play needs this ON before the app goes on the Play Store."
+              />
+            </div>
             <FreePhone toast={toast} />
           </div>
           <p className="mt-3 text-xs text-muted">A friend who joins from the inviter's own network, or from a network that already got its welcome gift, earns the inviter nothing.</p>
