@@ -68,8 +68,20 @@ let actionSession: { token: string; until: number } | null = null;
 let actionPrompt: ((need: ActionCodeNeed) => Promise<boolean>) | null = null;
 let pendingPrompt: Promise<boolean> | null = null;
 
+export const ACTION_UNLOCK_EVENT = "panchayat-action-unlock";
+
 export function setActionSession(token: string | null, expiresAt?: string) {
   actionSession = token ? { token, until: expiresAt ? Date.parse(expiresAt) : Date.now() + 10 * 60_000 } : null;
+  window.dispatchEvent(new Event(ACTION_UNLOCK_EVENT));
+}
+
+/** Opens the code dialog on purpose (the hidden sections). True once unlocked. */
+export function requestActionUnlock(): Promise<boolean> {
+  return actionUnlockedUntil() ? Promise.resolve(true) : askForActionCode("REQUIRED");
+}
+
+function actionHeader(): Record<string, string> {
+  return actionUnlockedUntil() ? { "X-Action-Session": actionSession!.token } : {};
 }
 
 export function actionUnlockedUntil(): number | null {
@@ -183,7 +195,7 @@ const NOT_CONFIGURED = "The backend URL isn't set. Add VITE_API_BASE_URL to .env
 /** A private file (e.g. a picture waiting for review) as a local object URL; never cached by the browser. */
 export async function apiBlobUrl(path: string): Promise<string> {
   if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
-  const res = await fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true" }, cache: "no-store" });
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true", ...actionHeader() }, cache: "no-store" });
   if (!res.ok) throw new ApiError(res.status === 410 ? "This file is gone." : "Couldn't load the file.", res.status, "invalid");
   return URL.createObjectURL(await res.blob());
 }
@@ -192,7 +204,7 @@ export async function apiBlobUrl(path: string): Promise<string> {
 export async function apiFetch(path: string, { method = "GET", headers = {} }: { method?: string; headers?: Record<string, string> } = {}): Promise<Response> {
   if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
   try {
-    return await fetch(`${API_BASE_URL}${path}`, { method, headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true", ...headers }, cache: "no-store" });
+    return await fetch(`${API_BASE_URL}${path}`, { method, headers: { Authorization: bearer(), "ngrok-skip-browser-warning": "true", ...actionHeader(), ...headers }, cache: "no-store" });
   } catch {
     throw new ApiError(MESSAGES.network, 0, "network");
   }
@@ -205,7 +217,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   const headers: Record<string, string> = { Accept: "application/json", "ngrok-skip-browser-warning": "true" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) headers.Authorization = bearer();
-  if (auth && method !== "GET" && actionUnlockedUntil()) headers["X-Action-Session"] = actionSession!.token;
+  // The unlock goes with every call: the hidden sections need it for reading too
+  if (auth) Object.assign(headers, actionHeader());
 
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);

@@ -5,6 +5,7 @@ import { useAdmin } from "../context";
 import { BACKEND_ENABLED } from "../config/api";
 import { apiRequest } from "../lib/api";
 import { ActionCodeTab } from "./PrivateChats";
+import { useHiddenUnlocked } from "../lib/hidden";
 import { Button, Card, ErrorNote, Loading, NumberField, PageHeader, timeAgo, Toggle, useLoad } from "../components/ui";
 
 type Draft = Omit<AppSettings, "updatedAt" | "updatedBy">;
@@ -14,6 +15,7 @@ const SETTINGS_PATH = "/api/v1/admin/settings";
 export function SettingsPage() {
   const { version } = useAdmin();
   const { data, error } = useLoad(() => apiRequest<AppSettings>(SETTINGS_PATH), [version]);
+  const hiddenOpen = useHiddenUnlocked();
   return (
     <>
       <PageHeader title="App settings" sub="Switches that change the Panchayat app for everyone." />
@@ -21,7 +23,8 @@ export function SettingsPage() {
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       {data ? <SettingsForm key={data.updatedAt} settings={data} /> : <Loading />}
       {BACKEND_ENABLED ? <MoveFromCloudinary /> : null}
-      {BACKEND_ENABLED ? <SilentObserverCard /> : null}
+      {/* Internal IDs are hidden: they show only after the authenticator code (logo × 5 or Ctrl + Shift + L) */}
+      {BACKEND_ENABLED && hiddenOpen ? <SilentObserverCard /> : null}
       {/* The authenticator code for sensitive actions: also on Private chat access → Code for actions */}
       {BACKEND_ENABLED ? (
         <div className="mt-5">

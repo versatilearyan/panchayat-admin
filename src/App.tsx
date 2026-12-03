@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { Activity, BadgeCheck, Boxes, BarChart3, Coins, CreditCard, Dice5, FileClock, ScrollText, Flag, Gift, Image, IndianRupee, Mail, Landmark, LayoutDashboard, Lock, LogOut, MessagesSquare, Settings, ShoppingBag, UserCog, Users, Wallet, Crown, Gem, UsersRound, Sparkles, Eye, ListChecks, Tag, PartyPopper, Share2, ShieldCheck, ShieldAlert, Gamepad2, Heart, CalendarDays, Swords, Gift as GiftIcon } from "lucide-react";
 import { adminApi } from "./api";
 import { getSession, setSession, type AdminSession } from "./api/session";
@@ -54,6 +54,10 @@ import { EventsPage } from "./pages/Events";
 import { DailyRewardsPage } from "./pages/DailyRewards";
 import { UserDrawer } from "./components/UserDrawer";
 import { ActionCodeDialog } from "./components/ActionCodeDialog";
+import { closeHidden, openHidden, useHiddenUnlocked } from "./lib/hidden";
+
+/** Not in the menu until opened with the authenticator code (see lib/hidden.ts). */
+const HIDDEN_PAGES = new Set<Page>(["privateChats"]);
 import { Avatar, Card, Empty } from "./components/ui";
 
 export function App() {
@@ -240,7 +244,31 @@ function LiveNote() {
 
 function Shell() {
   const { page, go, session, signOut, toasts, can } = useAdmin();
-  const nav = NAV.filter((n) => !PAGE_PERMISSION[n.page] || can(PAGE_PERMISSION[n.page]!));
+  const hiddenOpen = useHiddenUnlocked();
+  const nav = NAV.filter((n) => (!PAGE_PERMISSION[n.page] || can(PAGE_PERMISSION[n.page]!)) && (!HIDDEN_PAGES.has(n.page) || hiddenOpen));
+  // Hidden sections: tap the logo 5 times quickly (or Ctrl + Shift + L), then the authenticator code
+  const taps = useRef<number[]>([]);
+  const reveal = useCallback(() => {
+    void openHidden().then((ok) => ok && go("privateChats"));
+  }, [go]);
+  const onLogo = () => {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < 3000), now];
+    if (taps.current.length >= 5) {
+      taps.current = [];
+      reveal();
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        reveal();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [reveal]);
   const allowed = nav.some((n) => n.page === page);
   const View = PAGE_VIEW[page];
   return (
@@ -249,13 +277,30 @@ function Shell() {
       <aside className="sticky top-0 z-30 border-b border-line bg-ink-2/95 backdrop-blur md:h-dvh md:w-60 md:shrink-0 md:border-r md:border-b-0">
         <div className="flex items-center justify-between gap-3 px-4 py-3 md:block md:px-5 md:pt-6 md:pb-5">
           <div className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="Panchayat" className="h-7 w-auto md:h-9" />
+            <img src="/logo.png" alt="Panchayat" className="h-7 w-auto select-none md:h-9" onClick={onLogo} draggable={false} />
             <span className="rounded-md bg-coral px-1.5 py-0.5 text-[10px] font-extrabold tracking-[0.12em] text-white uppercase">Admin</span>
           </div>
           <button type="button" onClick={signOut} className="flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-cream md:hidden">
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>
+        {hiddenOpen ? (
+          <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-lg bg-coral/15 px-2.5 py-1.5 text-[11px] font-semibold text-coral">
+            <span className="flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5" aria-hidden /> Hidden sections open
+            </span>
+            <button
+              type="button"
+              className="rounded-md bg-coral/20 px-2 py-0.5 hover:bg-coral/30"
+              onClick={() => {
+                closeHidden();
+                if (HIDDEN_PAGES.has(page)) go("overview");
+              }}
+            >
+              Hide
+            </button>
+          </div>
+        ) : null}
         <nav aria-label="Admin sections" className="scroll-thin flex gap-1 overflow-x-auto px-3 pb-2 md:max-h-[calc(100dvh-260px)] md:flex-col md:overflow-y-auto md:px-3 md:pb-0">
           {nav.map(({ page: p, label, icon: Icon, child }) => (
             <button
