@@ -450,7 +450,7 @@ function ActionCodeTab() {
         <p className="text-muted">
           While this is on, these need the 6-digit code from the admin&apos;s own authenticator app: <b>ban / unban</b>, <b>Chat and Moments restrictions</b>,{" "}
           <b>adding or removing coins</b> (one user or everyone), <b>red packets</b> (to a user, to everyone, to a Parivar), <b>Parivar bans</b>,{" "}
-          <b>internal IDs</b> (silent observer on / off) and <b>resolving or dismissing reports</b>. One code unlocks them for {st.unlockMinutes} minutes.
+          <b>VIP</b> (give, extend, reduce, level, remove, VIP points, give to everyone, Royal Pack), <b>internal IDs</b> (silent observer on / off) and <b>resolving or dismissing reports</b>. One code unlocks them for {st.unlockMinutes} minutes.
         </p>
         <div className="flex items-center gap-3">
           <Badge tone={st.required ? "ok" : "coral"}>{st.required ? "ON" : "OFF"}</Badge>

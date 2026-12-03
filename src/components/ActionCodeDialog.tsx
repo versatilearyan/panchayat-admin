@@ -80,7 +80,7 @@ function EnterCode({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
     <div className="space-y-4 text-sm">
       <p className="flex items-start gap-2 text-muted">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden />
-        This action needs the 6-digit code from your authenticator app. After that, bans, restrictions, coins, red packets, internal IDs and reports work for 10 minutes without asking again.
+        This action needs the 6-digit code from your authenticator app. After that, bans, restrictions, coins, red packets, VIP, internal IDs and reports work for 10 minutes without asking again.
       </p>
       <div className="flex items-center gap-2">
         <CodeInput value={code} onChange={setCode} onEnter={() => void submit()} />
