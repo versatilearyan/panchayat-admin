@@ -439,8 +439,21 @@ function UploadRewards({ tierId, onDone }: { tierId: number; onDone: () => void 
   const [days, setDays] = useState("3");
   const [wearAs, setWearAs] = useState("");
   const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const OK = /\.(png|jpe?g|gif|webp|svga|mp4)$/i;
+  const addFiles = (list: FileList | null) => {
+    const picked = Array.from(list ?? []);
+    const good = picked.filter((f) => OK.test(f.name));
+    if (good.length < picked.length) toast(`${picked.length - good.length} file(s) skipped: only PNG, JPG, GIF, WEBP, SVGA or MP4`, "error");
+    if (good.length) setFiles((was) => [...was, ...good.filter((g) => !was.some((w) => w.name === g.name && w.size === g.size))]);
+  };
 
   const go = async () => {
+    if (!files.length) {
+      picker.current?.click();
+      return;
+    }
     setBusy(true);
     try {
       const form = new FormData();
@@ -464,7 +477,53 @@ function UploadRewards({ tierId, onDone }: { tierId: number; onDone: () => void 
     <Card title="Upload pictures or animations into this chest">
       <div className="space-y-3 px-4 py-3">
         <p className="text-xs text-muted">Choose one or many files (PNG, JPG, GIF, WEBP, SVGA, MP4). Each becomes a reward of this chest, named after its file, and is also saved in the Parivar library under &quot;Chest rewards&quot;.</p>
-        <input type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.svga,.mp4" disabled={busy} onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="text-xs" />
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          accept=".png,.jpg,.jpeg,.gif,.webp,.svga,.mp4"
+          disabled={busy}
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+          className="hidden"
+        />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => picker.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            addFiles(e.dataTransfer.files);
+          }}
+          className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-5 text-center transition ${over ? "border-gold bg-gold/10" : "border-white/20 bg-white/[0.03] hover:border-gold/60"} disabled:opacity-50`}
+        >
+          <ImagePlus className="h-6 w-6 text-gold" aria-hidden />
+          <span className="text-sm font-bold">{files.length ? "Add more files" : "Choose files"}</span>
+          <span className="text-xs text-muted">Click here or drop files (PNG, JPG, GIF, WEBP, SVGA, MP4)</span>
+        </button>
+        {files.length ? (
+          <ul className="space-y-1">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${f.size}`} className="flex items-center gap-2 rounded-lg bg-white/[0.05] px-3 py-1.5 text-xs">
+                <span className="min-w-0 flex-1 truncate font-semibold">{f.name}</span>
+                <span className="shrink-0 text-muted">{(f.size / 1024 / 1024).toFixed(2)} MB</span>
+                <button type="button" disabled={busy} onClick={() => setFiles((was) => was.filter((_, k) => k !== i))} aria-label={`Remove ${f.name}`} className="shrink-0 text-muted hover:text-red-400">
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs font-semibold text-amber-300">No file chosen yet: choose a file first, then Upload and add.</p>
+        )}
         <label className="block max-w-sm text-xs font-semibold text-muted">
           Wear as
           <select className="field mt-1 h-9 w-full py-1" value={wearAs} onChange={(e) => setWearAs(e.target.value)} disabled={busy}>
@@ -484,8 +543,8 @@ function UploadRewards({ tierId, onDone }: { tierId: number; onDone: () => void 
           </label>
         ) : null}
         <Common rarity={rarity} setRarity={setRarity} weight={weight} setWeight={setWeight} max={max} setMax={setMax} days={days} setDays={setDays} daysLabel="Winner keeps it for (days; 0 = 3 days)" />
-        <Button variant="gold" busy={busy} disabled={!files.length} onClick={() => void go()}>
-          <Upload className="h-4 w-4" /> Upload {files.length > 1 ? `${files.length} files` : "and add"}
+        <Button variant="gold" busy={busy} onClick={() => void go()}>
+          <Upload className="h-4 w-4" /> {files.length ? `Upload ${files.length > 1 ? `${files.length} files` : "and add"}` : "Choose a file to upload"}
         </Button>
       </div>
     </Card>
