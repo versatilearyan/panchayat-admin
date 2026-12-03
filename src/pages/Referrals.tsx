@@ -11,12 +11,14 @@ import { apiRequest } from "../lib/api";
 import { Button, Card, Empty, ErrorNote, Loading, NumberField, PageHeader, Toggle, fmtCoins } from "../components/ui";
 import { NeedsBackend } from "../components/WalletParts";
 
-type Settings = { enabled: boolean; reward: number; welcomeGift: number; maxWelcomePerNetwork: number; blockSameNetworkGifts: boolean; oneAccountPerDevice: boolean };
-type Stats = { total: number; today: number; week: number; coinsPaid: number; inviters: number };
+type Tasks = { enabled: boolean; activeMinutes: number; activeDays: number; roomMinutes: number; roomDays: number; deadlineDays: number };
+type Settings = { enabled: boolean; reward: number; welcomeGift: number; maxWelcomePerNetwork: number; blockSameNetworkGifts: boolean; oneAccountPerDevice: boolean; tasks: Tasks };
+type Stats = { total: number; today: number; week: number; coinsPaid: number; inviters: number; pending?: number; pendingCoins?: number; expired?: number };
+type Progress = { activeDaysDone: number; activeDays: number; hasRoom: boolean; roomDaysDone: number; roomDays: number; todayActiveMinutes: number; todayRoomMinutes: number; deadline?: string };
 type Top = { userId: string; publicId: string; name: string; friends: number; earned: number };
 type Overview = { settings: Settings; stats: Stats; top: Top[] };
 type Person = { userId: string; publicId: string; name: string; email: string };
-type Row = { friend: Person; inviter: Person; joinedAt: string | null; accountCreatedAt: string | null; reward: number; note: string | null };
+type Row = { friend: Person; inviter: Person; joinedAt: string | null; accountCreatedAt: string | null; reward: number; note: string | null; status?: "PENDING" | "PAID" | "EXPIRED" | "NONE"; paidAt?: string | null; progress?: Progress };
 type Listing = { total: number; page: number; size: number; items: Row[] };
 const base = "/api/v1/admin/manage/referrals";
 const SIZE = 25;
@@ -69,9 +71,11 @@ function Totals({ stats }: { stats: Stats }) {
     ["Last 7 days", fmtCoins(stats.week)],
     ["People who invited", fmtCoins(stats.inviters)],
     ["Coins paid to inviters", fmtCoins(stats.coinsPaid)],
+    ["Waiting for tasks", `${fmtCoins(stats.pending ?? 0)} · ${fmtCoins(stats.pendingCoins ?? 0)} coins`],
+    ["Time ran out", fmtCoins(stats.expired ?? 0)],
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {tiles.map(([label, v]) => (
         <div key={label} className="rounded-2xl border border-line bg-ink-2 p-4">
           <p className="text-xs text-muted">{label}</p>
@@ -88,11 +92,13 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
   const [f, setF] = useState<Settings>(settings);
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(f) !== JSON.stringify(settings);
+  const setT = (patch: Partial<Tasks>) => setF((x) => ({ ...x, tasks: { ...x.tasks, ...patch } }));
   const n = (v: number) => (Number.isFinite(v) ? v : 0);
   const save = async () => {
     setBusy(true);
     try {
-      onSaved(await apiRequest<Overview>(`${base}/settings`, { method: "PUT", body: { enabled: f.enabled, reward: n(f.reward), welcomeGift: n(f.welcomeGift), maxWelcomePerNetwork: n(f.maxWelcomePerNetwork), blockSameNetworkGifts: f.blockSameNetworkGifts, oneAccountPerDevice: f.oneAccountPerDevice } }));
+      onSaved(await apiRequest<Overview>(`${base}/settings`, { method: "PUT", body: { enabled: f.enabled, reward: n(f.reward), welcomeGift: n(f.welcomeGift), maxWelcomePerNetwork: n(f.maxWelcomePerNetwork), blockSameNetworkGifts: f.blockSameNetworkGifts, oneAccountPerDevice: f.oneAccountPerDevice, tasks: {
+        enabled: f.tasks.enabled, activeMinutes: n(f.tasks.activeMinutes), activeDays: n(f.tasks.activeDays), roomMinutes: n(f.tasks.roomMinutes), roomDays: n(f.tasks.roomDays), deadlineDays: n(f.tasks.deadlineDays) } } }));
       toast("Saved. The app shows the new rates right away.");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't save", "error");
@@ -110,7 +116,7 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
             <div className="mt-1 max-w-[260px]">
               <NumberField value={f.reward} onChange={(v) => setF((x) => ({ ...x, reward: v }))} suffix="coins" />
             </div>
-            <span className="mt-1 block text-xs font-normal text-muted">Paid once when a new friend joins with their link.</span>
+            <span className="mt-1 block text-xs font-normal text-muted">{f.tasks.enabled ? "Paid once, when the friend finishes the tasks below." : "Paid once when a new friend joins with their link."}</span>
           </label>
           <label className="block text-sm font-semibold">
             New user's welcome red packet
@@ -119,6 +125,28 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
             </div>
             <span className="mt-1 block text-xs font-normal text-muted">Sarpanch's red packet every new user opens once (with or without an invite).</span>
           </label>
+        </div>
+        <div className="border-t border-line pt-4">
+          <Toggle
+            checked={f.tasks.enabled}
+            onChange={(v) => setT({ enabled: v })}
+            label="Friend must finish tasks before the inviter is paid"
+            hint="The coins wait until the invited friend does all of this in time. Off: the inviter is paid as soon as the friend joins (friends waiting now are paid at once)."
+          />
+          {f.tasks.enabled ? (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <TaskNum label="Active in the app, minutes a day" value={f.tasks.activeMinutes} onChange={(v) => setT({ activeMinutes: v })} suffix="min" hint="240 = 4 hours (app open on screen)" />
+              <TaskNum label="…on this many days" value={f.tasks.activeDays} onChange={(v) => setT({ activeDays: v })} suffix="days" hint="0 = skip this task" />
+              <div className="rounded-xl bg-cream/[0.04] p-3 text-xs text-muted">
+                <b className="text-cream">Makes their own voice room</b>
+                <br />
+                Always needed.
+              </div>
+              <TaskNum label="In their own room, minutes a day" value={f.tasks.roomMinutes} onChange={(v) => setT({ roomMinutes: v })} suffix="min" hint="120 = 2 hours, while the room is live" />
+              <TaskNum label="…on this many days" value={f.tasks.roomDays} onChange={(v) => setT({ roomDays: v })} suffix="days" hint="0 = skip this task" />
+              <TaskNum label="Days to finish everything" value={f.tasks.deadlineDays} onChange={(v) => setT({ deadlineDays: v })} suffix="days" hint="After this the reward lapses" />
+            </div>
+          ) : null}
         </div>
         <div className="border-t border-line pt-4">
           <p className="mb-3 text-sm font-semibold">Fake accounts</p>
@@ -158,6 +186,36 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
       </div>
     </Card>
   );
+}
+
+function TaskNum({ label, value, onChange, suffix, hint }: { label: string; value: number; onChange: (v: number) => void; suffix: string; hint: string }) {
+  return (
+    <label className="block text-sm font-semibold">
+      {label}
+      <div className="mt-1 max-w-[200px]">
+        <NumberField value={value} onChange={onChange} suffix={suffix} />
+      </div>
+      <span className="mt-1 block text-xs font-normal text-muted">{hint}</span>
+    </label>
+  );
+}
+
+function StatusCell({ r }: { r: Row }) {
+  if (r.status === "PENDING") {
+    const p = r.progress;
+    return (
+      <>
+        <span className="font-semibold text-gold">Waiting · {fmtCoins(r.reward)}</span>
+        {p ? (
+          <span className="block text-xs text-muted">
+            Active {p.activeDaysDone}/{p.activeDays} · Room {p.hasRoom ? "made" : "not made"} · In room {p.roomDaysDone}/{p.roomDays}
+          </span>
+        ) : null}
+      </>
+    );
+  }
+  if (r.status === "EXPIRED") return <span className="font-semibold text-muted">Time ran out · not paid</span>;
+  return <span className="font-semibold">{fmtCoins(r.reward)}</span>;
 }
 
 /** Someone who lost the account on their phone can't delete it: forget the phone for that account so they can open a new one. */
@@ -269,7 +327,7 @@ function ListCard({ version }: { version: number }) {
                   <PersonCell p={r.friend} />
                   <td className="px-4 py-2.5 text-muted">{when(r.joinedAt)}</td>
                   <td className="px-4 py-2.5 text-right">
-                    <span className="font-semibold">{fmtCoins(r.reward)}</span>
+                    <StatusCell r={r} />
                     {r.note ? <span className="block text-xs text-coral">{r.note}</span> : null}
                   </td>
                 </tr>
