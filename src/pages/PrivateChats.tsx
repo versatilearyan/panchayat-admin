@@ -23,12 +23,21 @@ type Msg = { id: string; senderUserId: string; senderName?: string; type: string
 type AuditRow = { id: string; admin: string; role?: string; action: string; resourceType?: string; resourceId?: string; targetUserId?: string; reason?: string; metadata?: string; at: string };
 
 export function PrivateChatsPage() {
-  const [tab, setTab] = useState<"Access" | "Audit log">("Access");
+  const [tab, setTab] = useState<"Access" | "Audit log" | "Action code">("Access");
   return (
     <>
       <PageHeader title="Private chat access" sub="Super Admin only. Needs your authenticator code and a reason every time. Everything you open is logged and can't be changed." />
-      <Chips label="Section" value={tab} onChange={setTab} options={[{ value: "Access", label: "Access" }, { value: "Audit log", label: "Audit log" }]} />
-      <div className="mt-4">{tab === "Access" ? <AccessTab /> : <AuditTab />}</div>
+      <Chips
+        label="Section"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "Access", label: "Access" },
+          { value: "Audit log", label: "Audit log" },
+          { value: "Action code", label: "Code for actions" },
+        ]}
+      />
+      <div className="mt-4">{tab === "Access" ? <AccessTab /> : tab === "Audit log" ? <AuditTab /> : <ActionCodeTab />}</div>
     </>
   );
 }
@@ -398,6 +407,94 @@ function AuditTable({ token, onEnd }: { token: string; onEnd: () => void }) {
           </table>
         </div>
       )}
+    </Card>
+  );
+}
+
+/**
+ * The panel-wide switch: ban / unban, restrictions, coins, red packets, internal IDs and resolving reports need
+ * the authenticator code. Turning it on is free; turning it off needs a fresh code (both are logged).
+ */
+function ActionCodeTab() {
+  const { toast } = useAdmin();
+  const [st, setSt] = useState<{ required: boolean; enrolled: boolean; canChange: boolean; unlockMinutes: number } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    apiRequest<typeof st>("/api/v1/admin/security/action-code").then(setSt).catch((e) => setError(e instanceof Error ? e.message : "Couldn't load"));
+  }, []);
+  useEffect(load, [load]);
+  if (!st) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />;
+
+  const save = async (on: boolean) => {
+    setBusy(true);
+    setError("");
+    try {
+      setSt(await apiRequest<NonNullable<typeof st>>("/api/v1/admin/security/action-code", { method: "PUT", body: { on, code: on ? undefined : code } }));
+      setAsking(false);
+      setCode("");
+      toast(on ? "The code is on for sensitive actions" : "The code is off for sensitive actions", "ok");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save");
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Authenticator code for sensitive actions">
+      <div className="space-y-4 p-4 text-sm">
+        <p className="text-muted">
+          While this is on, these need the 6-digit code from the admin&apos;s own authenticator app: <b>ban / unban</b>, <b>Chat and Moments restrictions</b>,{" "}
+          <b>adding or removing coins</b> (one user or everyone), <b>red packets</b> (to a user, to everyone, to a Parivar), <b>Parivar bans</b>,{" "}
+          <b>internal IDs</b> (silent observer on / off) and <b>resolving or dismissing reports</b>. One code unlocks them for {st.unlockMinutes} minutes.
+        </p>
+        <div className="flex items-center gap-3">
+          <Badge tone={st.required ? "ok" : "coral"}>{st.required ? "ON" : "OFF"}</Badge>
+          <span>{st.required ? "Sensitive actions ask for the code." : "Sensitive actions don't ask for a code."}</span>
+        </div>
+        {!st.enrolled ? <ErrorNote>Your account has no authenticator yet. Set it up on the Access tab first.</ErrorNote> : null}
+        {!st.canChange ? (
+          <p className="text-muted">Only a Super Admin can change this.</p>
+        ) : st.required ? (
+          !asking ? (
+            <Button variant="danger" onClick={() => setAsking(true)} disabled={!st.enrolled}>
+              <Lock className="h-4 w-4" /> Turn off
+            </Button>
+          ) : (
+            <div className="space-y-2">
+              <p>Enter your authenticator code to turn it off:</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  autoFocus
+                  className="field !w-40 font-mono"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  onKeyDown={(e) => e.key === "Enter" && code.length === 6 && void save(false)}
+                  placeholder="6-digit code"
+                  aria-label="Authenticator code"
+                />
+                <Button variant="danger" busy={busy} disabled={code.length !== 6} onClick={() => void save(false)}>
+                  Turn off
+                </Button>
+                <Button variant="ghost" onClick={() => (setAsking(false), setCode(""), setError(""))}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )
+        ) : (
+          <Button variant="primary" busy={busy} onClick={() => void save(true)}>
+            <ShieldCheck className="h-4 w-4" /> Turn on
+          </Button>
+        )}
+        {error && st ? <ErrorNote>{error}</ErrorNote> : null}
+      </div>
     </Card>
   );
 }

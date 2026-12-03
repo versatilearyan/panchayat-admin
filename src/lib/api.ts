@@ -57,6 +57,43 @@ function handleUnauthorized() {
   onUnauthorized?.();
 }
 
+/* ---------- authenticator code for sensitive actions ---------- */
+
+/**
+ * Ban, restrictions, coins, red packets, internal IDs and resolving reports answer 428 { actionCode } until the
+ * admin enters their authenticator code. The code gives a 10-minute unlock, kept only in this tab's memory.
+ */
+export type ActionCodeNeed = "REQUIRED" | "SETUP";
+let actionSession: { token: string; until: number } | null = null;
+let actionPrompt: ((need: ActionCodeNeed) => Promise<boolean>) | null = null;
+let pendingPrompt: Promise<boolean> | null = null;
+
+export function setActionSession(token: string | null, expiresAt?: string) {
+  actionSession = token ? { token, until: expiresAt ? Date.parse(expiresAt) : Date.now() + 10 * 60_000 } : null;
+}
+
+export function actionUnlockedUntil(): number | null {
+  return actionSession && actionSession.until > Date.now() ? actionSession.until : null;
+}
+
+/** App registers the dialog that asks for the code; it resolves true once unlocked, false if cancelled. */
+export function setActionCodePrompt(fn: ((need: ActionCodeNeed) => Promise<boolean>) | null) {
+  actionPrompt = fn;
+}
+
+function askForActionCode(need: ActionCodeNeed): Promise<boolean> {
+  if (!actionPrompt) return Promise.resolve(false);
+  // Several actions at once share one dialog
+  if (!pendingPrompt) pendingPrompt = actionPrompt(need).finally(() => (pendingPrompt = null));
+  return pendingPrompt;
+}
+
+function actionCodeNeed(status: number, text: string): ActionCodeNeed | null {
+  if (status !== 428) return null;
+  const b = parseBody(text) as { actionCode?: string } | null;
+  return b?.actionCode === "REQUIRED" || b?.actionCode === "SETUP" ? b.actionCode : null;
+}
+
 /* ---------- requests ---------- */
 
 type RequestOptions = {
@@ -161,12 +198,14 @@ export async function apiFetch(path: string, { method = "GET", headers = {} }: {
   }
 }
 
-export async function apiRequest<T>(path: string, { method = "GET", body, auth = true }: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
+  const { method = "GET", body, auth = true } = options;
   if (!BACKEND_ENABLED) throw new ApiError(NOT_CONFIGURED, 0, "network");
 
   const headers: Record<string, string> = { Accept: "application/json", "ngrok-skip-browser-warning": "true" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) headers.Authorization = bearer();
+  if (auth && method !== "GET" && actionUnlockedUntil()) headers["X-Action-Session"] = actionSession!.token;
 
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
@@ -179,6 +218,15 @@ export async function apiRequest<T>(path: string, { method = "GET", body, auth =
     throw new ApiError(e instanceof DOMException && e.name === "AbortError" ? MESSAGES.timeout : MESSAGES.network, 0, "network");
   } finally {
     window.clearTimeout(timer);
+  }
+  const need = auth ? actionCodeNeed(res.status, text) : null;
+  if (need && !retried) {
+    // Another action unlocked meanwhile: just send again; otherwise ask for the code
+    const unlockedMeanwhile = actionUnlockedUntil() && actionSession!.token !== headers["X-Action-Session"];
+    if (unlockedMeanwhile || (await askForActionCode(need))) return apiRequest<T>(path, options, true);
+  }
+  if (need) {
+    throw new ApiError(need === "SETUP" ? "Set up your authenticator app first, then try again." : "Not done: this needs your authenticator code.", 428, "forbidden");
   }
   return interpret<T>(res.status, (n) => res.headers.get(n), text, auth);
 }

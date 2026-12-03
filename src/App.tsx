@@ -53,6 +53,7 @@ import { DuoDashPage } from "./pages/DuoDash";
 import { EventsPage } from "./pages/Events";
 import { DailyRewardsPage } from "./pages/DailyRewards";
 import { UserDrawer } from "./components/UserDrawer";
+import { ActionCodeDialog } from "./components/ActionCodeDialog";
 import { Avatar, Card, Empty } from "./components/ui";
 
 export function App() {
@@ -86,6 +87,7 @@ export function App() {
   return (
     <AdminProvider session={session} signOut={signOut}>
       <Shell />
+      <ActionCodeDialog />
     </AdminProvider>
   );
 }
