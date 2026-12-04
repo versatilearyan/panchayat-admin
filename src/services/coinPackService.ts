@@ -20,6 +20,8 @@ export type CoinPack = {
   sortOrder: number | null;
   imageUrl: string | null;
   imagePublicId?: string | null;
+  /** Items that come with the coins (frames, bubbles, rings, gifts, VIP days), as the server describes them. */
+  items?: import("../components/RewardItemsEditor").RewardPreview[];
   createdAt?: string | null;
   updatedAt?: string | null;
 };

@@ -54,6 +54,7 @@ import { SpyWordsPage } from "./pages/SpyWords";
 import { DuoDashPage } from "./pages/DuoDash";
 import { EventsPage } from "./pages/Events";
 import { DailyRewardsPage } from "./pages/DailyRewards";
+import { DailyLoginPage } from "./pages/DailyLogin";
 import { UserDrawer } from "./components/UserDrawer";
 import { ActionCodeDialog } from "./components/ActionCodeDialog";
 import { closeHidden, openHidden, useHiddenUnlocked } from "./lib/hidden";
@@ -137,6 +138,7 @@ const NAV: { page: Page; label: string; icon: typeof Users; child?: boolean }[] 
   { page: "pkSystem", label: "PK Coins & rooms", icon: Swords },
   { page: "events", label: "Special events", icon: CalendarDays },
   { page: "dailyRewards", label: "Daily rewards", icon: GiftIcon },
+  { page: "dailyLogin", label: "Daily login (7 days)", icon: GiftIcon },
   { page: "sarpanch", label: "Sarpanch", icon: Landmark },
   { page: "billboard", label: "Billboard", icon: Megaphone, child: true },
   { page: "officials", label: "Official IDs", icon: BadgeCheck, child: true },
@@ -189,6 +191,7 @@ const PAGE_VIEW: Record<Page, ComponentType> = {
   duoDash: DuoDashPage,
   events: EventsPage,
   dailyRewards: DailyRewardsPage,
+  dailyLogin: DailyLoginPage,
   sarpanch: SarpanchPage,
   billboard: BillboardPage,
   officials: OfficialIdsPage,

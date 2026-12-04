@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState, type InputHTMLAttributes } from "react";
 import { apiRequest } from "../lib/api";
-import { Coins, ImageUp, Pencil, Plus, Power, PowerOff } from "lucide-react";
+import { Coins, Gift, ImageUp, Pencil, Plus, Power, PowerOff } from "lucide-react";
+import { RewardItemsEditor, toItems, type RewardItem } from "../components/RewardItemsEditor";
 import { ImageUploadForm } from "../components/ImageUploadForm";
 import { BACKEND_ENABLED } from "../config/api";
 import { useAdmin } from "../context";
@@ -29,7 +30,7 @@ import {
 } from "../components/WalletParts";
 import { coinPackService, type CoinPack, type CoinPackInput, type CoinPackPatch } from "../services/coinPackService";
 
-type Dialog = { kind: "form"; pack: CoinPack | null } | { kind: "image"; pack: CoinPack; justCreated?: boolean } | { kind: "deactivate"; pack: CoinPack } | null;
+type Dialog = { kind: "items"; pack: CoinPack } | { kind: "form"; pack: CoinPack | null } | { kind: "image"; pack: CoinPack; justCreated?: boolean } | { kind: "deactivate"; pack: CoinPack } | null;
 
 const byOrder = (a: CoinPack, b: CoinPack) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || Number(a.priceInRupees) - Number(b.priceInRupees);
 
@@ -107,7 +108,7 @@ function CoinPacksLive() {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {s.shown.map((p) => (
-                      <PackRow key={p.id} pack={p} onEdit={() => setDialog({ kind: "form", pack: p })} onImage={() => setDialog({ kind: "image", pack: p })} onDeactivate={() => setDialog({ kind: "deactivate", pack: p })} />
+                      <PackRow key={p.id} pack={p} onEdit={() => setDialog({ kind: "form", pack: p })} onImage={() => setDialog({ kind: "image", pack: p })} onDeactivate={() => setDialog({ kind: "deactivate", pack: p })} onItems={() => setDialog({ kind: "items", pack: p })} />
                     ))}
                   </tbody>
                 </table>
@@ -132,12 +133,49 @@ function CoinPacksLive() {
         {dialog?.kind === "image" ? <ImageForm key={String(dialog.pack.id)} pack={dialog.pack} justCreated={dialog.justCreated} onClose={close} /> : null}
       </Modal>
       {dialog?.kind === "deactivate" ? <DeactivateDialog pack={dialog.pack} onClose={close} /> : null}
+      <Modal open={dialog?.kind === "items"} onClose={close} title={dialog?.kind === "items" ? `Extra items · ${dialog.pack.name}` : ""} wide>
+        {dialog?.kind === "items" ? <PackItemsForm key={String(dialog.pack.id)} pack={dialog.pack} onClose={close} /> : null}
+      </Modal>
       <PlayProductsCard />
     </>
   );
 }
 
-function PackRow({ pack: p, onEdit, onImage, onDeactivate }: { pack: CoinPack; onEdit: () => void; onImage: () => void; onDeactivate: () => void }) {
+/** The items that come with a pack's coins: shown to users on the pack, given when it's paid for. */
+function PackItemsForm({ pack, onClose }: { pack: CoinPack; onClose: () => void }) {
+  const { changed, toast } = useAdmin();
+  const [items, setItems] = useState<RewardItem[]>(() => toItems(pack.items));
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/admin/coin-packs/${pack.id}/items`, { method: "PUT", body: { items: toItems(items) } });
+      toast("Items save ho gaye");
+      changed();
+      onClose();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">Pack ke coins ke saath ye items bhi milenge (frame, bubble, entry, ring, gift, VIP…). User ko coin pack par dikhte hain.</p>
+      <RewardItemsEditor value={items} onChange={setItems} disabled={busy} />
+      <div className="flex gap-2">
+        <Button variant="ghost" onClick={onClose} className="flex-1" disabled={busy}>
+          Cancel
+        </Button>
+        <Button variant="primary" busy={busy} onClick={() => void save()} className="flex-[1.4]">
+          Save items
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function PackRow({ pack: p, onEdit, onImage, onDeactivate, onItems }: { pack: CoinPack; onEdit: () => void; onImage: () => void; onDeactivate: () => void; onItems: () => void }) {
   const { changed, toast } = useAdmin();
   const [busy, setBusy] = useState(false);
   const activate = async () => {
@@ -163,7 +201,7 @@ function PackRow({ pack: p, onEdit, onImage, onDeactivate }: { pack: CoinPack; o
               <span className="truncate">{p.name}</span>
               {p.badge ? <Badge tone="gold">{p.badge}</Badge> : null}
             </p>
-            <p className="text-xs text-muted">ID {p.id}</p>
+            <p className="text-xs text-muted">ID {p.id}{p.items?.length ? ` · +${p.items.map((i) => i.name ?? i.kind).join(", ")}` : ""}</p>
           </div>
         </div>
       </td>
@@ -182,6 +220,9 @@ function PackRow({ pack: p, onEdit, onImage, onDeactivate }: { pack: CoinPack; o
         <div className="flex justify-end gap-1.5">
           <Button size="sm" variant="ghost" onClick={onEdit} aria-label={`Edit ${p.name}`}>
             <Pencil className="h-3.5 w-3.5" /> Edit
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onItems} aria-label={`Extra items for ${p.name}`}>
+            <Gift className="h-3.5 w-3.5" /> Items{p.items?.length ? ` (${p.items.length})` : ""}
           </Button>
           <Button size="sm" variant="ghost" onClick={onImage} aria-label={`${p.imageUrl ? "Replace" : "Upload"} image for ${p.name}`}>
             <ImageUp className="h-3.5 w-3.5" /> {p.imageUrl ? "Replace" : "Image"}
