@@ -201,6 +201,8 @@ export type AppSettings = {
   apkBannerEnabled: boolean;
   apkBannerText: string;
   apkBannerSoon: string;
+  /** Users can pick the Light theme in Profile > Settings. Off = the choice is hidden and everyone sees dark. */
+  lightThemeEnabled: boolean;
   updatedAt: number;
   updatedBy: string;
 };

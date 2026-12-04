@@ -148,6 +148,17 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
         </div>
       </Card>
 
+      <Card title="Look">
+        <div className="space-y-4 px-4 py-4">
+          <Toggle
+            checked={f.lightThemeEnabled ?? true}
+            onChange={(v) => set("lightThemeEnabled", v)}
+            label="Light theme"
+            hint="Lets users pick Light (white, black and gold) in Profile > Settings > Theme. Off hides the choice and everyone sees the dark look."
+          />
+        </div>
+      </Card>
+
       <Card title="APK download banner">
         <div className="space-y-4 px-4 py-4">
           <Toggle checked={f.apkBannerEnabled} onChange={(v) => set("apkBannerEnabled", v)} label="Show on the website" hint="The scrolling banner on the home screen, outside the Android app. Off hides it everywhere." />

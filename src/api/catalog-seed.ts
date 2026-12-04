@@ -89,6 +89,7 @@ export const seedSettings = (): AppSettings => ({
   apkBannerEnabled: true,
   apkBannerText: "📲 Install the Panchayat app (APK) from panchayat.world/download",
   apkBannerSoon: "Coming soon on Google Play",
+  lightThemeEnabled: false,
   updatedAt: t0,
   updatedBy: by,
 });
