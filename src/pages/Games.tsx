@@ -10,7 +10,7 @@ import { Badge, Button, Card, ErrorNote, Loading, PageHeader } from "../componen
 type Row = { id: string; name: string; tables: number | null; players: number | null; inPlay: number | null; bots?: number; enabled: boolean };
 type Live = { games: Row[]; updatedAt: number };
 
-const EMOJI: Record<string, string> = { GADDAR: "🛖", RMCS: "👑", LUDO: "🎲", JACKAROO: "🃏", HILL: "🚙", DUO: "💞" };
+const EMOJI: Record<string, string> = { GADDAR: "🛖", RMCS: "👑", SPY: "🕵️", LUDO: "🎲", JACKAROO: "🃏", HILL: "🚙", DUO: "💞" };
 const base = "/api/v1/admin/manage/games";
 
 export function GamesPage() {
@@ -96,7 +96,7 @@ export function GamesPage() {
                   </div>
                 </dl>
                 {g.bots !== undefined ? <p className="mt-2 text-xs text-muted">{g.bots} bots table bhar rahe hain</p> : null}
-                {g.id === "GADDAR" || g.id === "RMCS" || g.id === "HILL" ? (
+                {g.id === "GADDAR" || g.id === "RMCS" || g.id === "SPY" || g.id === "HILL" ? (
                   <Button className="mt-4 w-full" variant={g.enabled ? "soft" : "primary"} busy={busy === g.id} onClick={() => void flip(g)}>
                     {g.enabled ? "Band karo" : "Chalu karo"}
                   </Button>
