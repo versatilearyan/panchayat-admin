@@ -13,11 +13,28 @@ const base = "/api/v1/admin/manage/spy";
 type Category = { key: string; name: string; icon: string; sort: number; enabled: boolean; pairs: number; live: number };
 type Word = { id: number; category: string; a: string; b: string; enabled: boolean; nice: number; bad: number; played: number; source: string };
 type Submission = { id: number; category: string; a: string; b: string; status: string; reward: number; note?: string; createdAt: string; userId: number; userName?: string; publicId?: string };
-type Stats = { rooms: number; roomsInPlay: number; players: number; gamesSinceStart: number; reward: number; pending: number };
+type Stats = { rooms: number; roomsInPlay: number; players: number; gamesSinceStart: number; reward: number; pending: number; photosWaiting?: number };
+type Plan = { id?: string; days: number; price: number; enabled: boolean };
+type AdvRoom = {
+  id: number;
+  code: string;
+  title: string;
+  ownerId: number;
+  ownerName?: string;
+  publicId?: number;
+  expiresAt: string;
+  active: boolean;
+  guests: number;
+  coins: number;
+  background: string;
+  photoUrl?: string | null;
+  photoPending?: string | null;
+  announcement?: string | null;
+};
 
 export function SpyWordsPage() {
   const { toast } = useAdmin();
-  const [tab, setTab] = useState<"words" | "submissions" | "categories">("words");
+  const [tab, setTab] = useState<"words" | "submissions" | "categories" | "advanced">("words");
   const [stats, setStats] = useState<Stats | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
   const [error, setError] = useState("");
@@ -83,12 +100,14 @@ export function SpyWordsPage() {
             { value: "words", label: `Word pairs (${cats.reduce((n, c) => n + c.pairs, 0)})` },
             { value: "submissions", label: `Sent by players${stats?.pending ? ` (${stats.pending})` : ""}` },
             { value: "categories", label: "Categories & reward" },
+            { value: "advanced", label: `Advanced Rooms${stats?.photosWaiting ? ` (${stats.photosWaiting} photo${stats.photosWaiting === 1 ? "" : "s"})` : ""}` },
           ]}
         />
       </div>
       {tab === "words" ? <WordsTab cats={cats} run={run} /> : null}
       {tab === "submissions" ? <SubmissionsTab cats={cats} run={run} reward={stats?.reward ?? 0} /> : null}
       {tab === "categories" ? <CategoriesTab cats={cats} run={run} reward={stats?.reward ?? 0} /> : null}
+      {tab === "advanced" ? <AdvancedTab run={run} /> : null}
     </>
   );
 }
@@ -411,6 +430,165 @@ function CategoriesTab({ cats, run, reward }: { cats: Category[]; run: Run; rewa
         </div>
         <p className="px-4 pb-4 text-xs text-muted">A new category shows in the game once it has at least one pair.</p>
       </Card>
+    </div>
+  );
+}
+
+/* Advanced Rooms: plans and prices, the rooms, their photos */
+function AdvancedTab({ run }: { run: Run }) {
+  const [enabled, setEnabled] = useState(true);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [rooms, setRooms] = useState<AdvRoom[] | null>(null);
+  const [q, setQ] = useState("");
+  const [extend, setExtend] = useState<AdvRoom | null>(null);
+  const [days, setDays] = useState(7);
+
+  const loadPlans = useCallback(() => {
+    apiRequest<{ enabled: boolean; plans: Plan[] }>(`${base}/advanced`)
+      .then((d) => {
+        setEnabled(d.enabled);
+        setPlans(d.plans);
+      })
+      .catch(() => setPlans([]));
+  }, []);
+  const loadRooms = useCallback(() => {
+    apiRequest<{ rooms: AdvRoom[] }>(`${base}/advanced/rooms${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`)
+      .then((d) => setRooms(d.rooms))
+      .catch(() => setRooms([]));
+  }, [q]);
+  useEffect(loadPlans, [loadPlans]);
+  useEffect(() => {
+    const t = window.setTimeout(loadRooms, 250);
+    return () => window.clearTimeout(t);
+  }, [loadRooms]);
+
+  const setPlan = (i: number, p: Partial<Plan>) => setPlans((all) => (all ? all.map((x, k) => (k === i ? { ...x, ...p } : x)) : all));
+  const savePlans = () => void run(() => apiRequest(`${base}/advanced`, { method: "PUT", body: { plans } }), "Plans saved", loadPlans);
+  const daysLeft = (iso: string) => Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000);
+
+  return (
+    <div className="space-y-5">
+      <Card
+        title="Advanced Room plans"
+        action={
+          <Toggle
+            label="Sell Advanced Rooms"
+            checked={enabled}
+            onChange={(v) => void run(() => apiRequest(`${base}/advanced`, { method: "PUT", body: { enabled: v } }), v ? "Advanced Rooms on" : "Advanced Rooms off", loadPlans)}
+          />
+        }
+      >
+        {plans === null ? (
+          <Loading />
+        ) : (
+          <div className="space-y-2 p-4">
+            {plans.map((p, i) => (
+              <div key={p.id ?? `new-${i}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3">
+                <span className="w-20 text-xs text-muted">Days</span>
+                <NumberField value={p.days} onChange={(n) => setPlan(i, { days: n })} suffix="days" />
+                <span className="w-16 text-xs text-muted">Price</span>
+                <NumberField value={p.price} onChange={(n) => setPlan(i, { price: n })} suffix="gold" />
+                <Toggle label="On" checked={p.enabled} onChange={(v) => setPlan(i, { enabled: v })} />
+                <Button variant="danger" size="sm" disabled={plans.length <= 1} onClick={() => setPlans((all) => (all ? all.filter((_, k) => k !== i) : all))}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            <div className="flex gap-2 pt-1">
+              <Button disabled={plans.length >= 8} onClick={() => setPlans((all) => [...(all ?? []), { days: 30, price: 1800, enabled: true }])}>
+                <Plus className="h-4 w-4" /> Add plan
+              </Button>
+              <Button variant="primary" onClick={savePlans}>
+                Save plans
+              </Button>
+            </div>
+            <p className="text-xs text-muted">Players pick one of the plans that are on. Members can donate the same plans to keep a room going. Not offered in the Play Store app.</p>
+          </div>
+        )}
+      </Card>
+
+      <Card
+        title="Advanced Rooms"
+        action={
+          <span className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2">
+            <Search className="h-4 w-4 text-muted" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, Room ID or owner" className="h-9 w-48 bg-transparent text-sm focus:outline-none" />
+          </span>
+        }
+      >
+        {rooms === null ? <Loading /> : rooms.length === 0 ? <Empty>No Advanced Rooms yet.</Empty> : null}
+        <ul className="divide-y divide-line">
+          {rooms?.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="min-w-[220px] flex-1">
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  {r.title} <span className="font-mono text-xs text-muted">{r.code}</span>
+                  {r.active ? <Badge tone="ok">{daysLeft(r.expiresAt)} days left</Badge> : <Badge tone="muted">Ran out</Badge>}
+                </span>
+                <span className="block text-xs text-muted">
+                  Owner {r.ownerName ?? r.ownerId}
+                  {r.publicId ? ` (ID ${r.publicId})` : ""} · {r.guests} guests · {Number(r.coins).toLocaleString()} gold paid · background {r.background.toLowerCase()}
+                </span>
+                {r.announcement ? <span className="mt-1 block text-xs italic text-muted">“{r.announcement}”</span> : null}
+              </span>
+              {r.photoUrl ? (
+                <a href={r.photoUrl} target="_blank" rel="noreferrer" className="block">
+                  <img src={r.photoUrl} alt="Live background" className="h-16 w-12 rounded-lg object-cover ring-1 ring-line" />
+                </a>
+              ) : null}
+              {r.photoPending ? (
+                <span className="flex items-center gap-2 rounded-xl border border-warn/40 bg-surface p-2">
+                  <a href={r.photoPending} target="_blank" rel="noreferrer">
+                    <img src={r.photoPending} alt="Photo waiting" className="h-16 w-12 rounded-lg object-cover" />
+                  </a>
+                  <span className="flex flex-col gap-1">
+                    <Button size="sm" variant="primary" onClick={() => void run(() => apiRequest(`${base}/advanced/rooms/${r.id}/photo`, { method: "POST", body: { approve: true } }), "Photo approved", loadRooms)}>
+                      <Check className="h-4 w-4" /> Approve
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => void run(() => apiRequest(`${base}/advanced/rooms/${r.id}/photo`, { method: "POST", body: { approve: false } }), "Photo rejected", loadRooms)}>
+                      <X className="h-4 w-4" /> Reject
+                    </Button>
+                  </span>
+                </span>
+              ) : null}
+              <span className="flex gap-2">
+                {r.photoUrl ? (
+                  <Button size="sm" onClick={() => void run(() => apiRequest(`${base}/advanced/rooms/${r.id}/photo`, { method: "DELETE" }), "Photo removed", loadRooms)}>
+                    Remove photo
+                  </Button>
+                ) : null}
+                <Button size="sm" onClick={() => setExtend(r)}>
+                  Change days
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Modal open={!!extend} onClose={() => setExtend(null)} title={`Change days · ${extend?.title ?? ""}`}>
+        <div className="space-y-3">
+          <p className="text-sm text-muted">Free for the owner. Use a minus number to take days away.</p>
+          <input type="number" value={days} onChange={(e) => setDays(Number(e.target.value))} className="h-10 w-40 rounded-lg border border-line bg-surface px-3 text-sm" />
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setExtend(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              disabled={!days}
+              onClick={() => {
+                const r = extend;
+                if (!r) return;
+                void run(() => apiRequest(`${base}/advanced/rooms/${r.id}/extend`, { method: "POST", body: { days } }), "Days changed", () => {
+                  setExtend(null);
+                  loadRooms();
+                });
+              }}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
