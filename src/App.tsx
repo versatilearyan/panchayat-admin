@@ -12,6 +12,7 @@ import { RoomsLivePage as RoomsPage } from "./pages/RoomsLive";
 import { NewbieRoomsPage } from "./pages/NewbieRooms";
 import { ProfileTitlesPage } from "./pages/ProfileTitles";
 import { NameFramesPage } from "./pages/NameFrames";
+import { CharmLevelsPage } from "./pages/CharmLevels";
 import { InventoryPage } from "./pages/Inventory";
 import { FestivalsPage } from "./pages/Festivals";
 import { ReportsPage } from "./pages/Reports";
@@ -145,6 +146,7 @@ const NAV: { page: Page; label: string; icon: typeof Users; child?: boolean }[] 
   { page: "parivar", label: "Parivar", icon: UsersRound },
   { page: "titles", label: "Profile titles", icon: Tag },
   { page: "nameFrames", label: "Name frames", icon: Tag },
+  { page: "charmLevels", label: "Charm levels", icon: Crown },
   { page: "inventory", label: "Inventory", icon: Boxes },
   { page: "festivals", label: "Festival Manager", icon: PartyPopper },
   { page: "newbie", label: "Newbie rooms", icon: Sparkles },
@@ -199,6 +201,7 @@ const PAGE_VIEW: Record<Page, ComponentType> = {
   parivar: ParivarPage,
   titles: ProfileTitlesPage,
   nameFrames: NameFramesPage,
+  charmLevels: CharmLevelsPage,
   inventory: InventoryPage,
   festivals: FestivalsPage,
   newbie: NewbieRoomsPage,

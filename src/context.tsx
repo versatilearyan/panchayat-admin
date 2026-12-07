@@ -4,7 +4,7 @@ import { can as roleCan, type Permission } from "./api/roles";
 import type { AdminSession } from "./api/session";
 import { BACKEND_ENABLED } from "./config/api";
 
-export const PAGES = ["overview", "users", "rooms", "reports", "moments", "moderation", "privateChats", "inventory", "gifts", "shop", "cpCouples", "cpRings", "cpRoomPass", "coinPacks", "manualTopups", "paymentTickets", "redPackets", "wallets", "vip", "vipPlans", "vipCosmetics", "rewards", "revenue", "payments", "coinLogs", "audit", "pricing", "visitorPlans", "dailyTasks", "roomTreasure", "referrals", "guard", "games", "spyWords", "duoDash", "events", "dailyRewards", "dailyLogin", "sarpanch", "billboard", "officials", "pkSystem", "parivar", "titles", "nameFrames", "festivals", "newbie", "activity", "staff", "settings"] as const;
+export const PAGES = ["overview", "users", "rooms", "reports", "moments", "moderation", "privateChats", "inventory", "gifts", "shop", "cpCouples", "cpRings", "cpRoomPass", "coinPacks", "manualTopups", "paymentTickets", "redPackets", "wallets", "vip", "vipPlans", "vipCosmetics", "rewards", "revenue", "payments", "coinLogs", "audit", "pricing", "visitorPlans", "dailyTasks", "roomTreasure", "referrals", "guard", "games", "spyWords", "duoDash", "events", "dailyRewards", "dailyLogin", "sarpanch", "billboard", "officials", "pkSystem", "parivar", "titles", "nameFrames", "charmLevels", "festivals", "newbie", "activity", "staff", "settings"] as const;
 export type Page = (typeof PAGES)[number];
 
 /** Pages that need a permission to open. The rest are open to all staff. */
@@ -41,6 +41,7 @@ export const PAGE_PERMISSION: Partial<Record<Page, Permission>> = {
   parivar: "users.view",
   titles: "users.view",
   nameFrames: "users.view",
+  charmLevels: "users.view",
   festivals: "users.view",
   newbie: "users.view",
   moments: "users.view",
