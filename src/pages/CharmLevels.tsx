@@ -7,7 +7,7 @@
  *   PUT  /api/v1/admin/charm-levels         [{ name, points, iconUrl }] in order (the whole ladder)
  *   POST /api/v1/admin/charm-levels/icon    upload a picture -> { url }
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { BACKEND_ENABLED } from "../config/api";
 import { useAdmin } from "../context";
@@ -35,6 +35,16 @@ function Live() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
+  /** Bumped on every change: a save that finishes after a newer change leaves it unsaved (it saves next). */
+  const rev = useRef(0);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  /** Since when this ladder applies (people who joined before keep the original one). */
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => {
+    apiRequest<{ since: string | null }>(`${BASE}/since`)
+      .then((r) => setSince(r.since))
+      .catch(() => undefined);
+  }, [version]);
 
   const load = useCallback(async () => {
     try {
@@ -50,10 +60,12 @@ function Live() {
   }, [load, version]);
 
   const edit = (key: number, patch: Partial<Row>) => {
+    rev.current++;
     setRows((l) => (l ?? []).map((r) => (r.key === key ? { ...r, ...patch } : r)));
     setDirty(true);
   };
   const move = (i: number, by: number) => {
+    rev.current++;
     setRows((l) => {
       const list = [...(l ?? [])];
       const j = i + by;
@@ -64,10 +76,12 @@ function Live() {
     setDirty(true);
   };
   const remove = (key: number) => {
+    rev.current++;
     setRows((l) => (l ?? []).filter((r) => r.key !== key));
     setDirty(true);
   };
   const add = () => {
+    rev.current++;
     setRows((l) => {
       const list = l ?? [];
       const last = list[list.length - 1];
@@ -87,7 +101,7 @@ function Live() {
     try {
       const r = await apiUpload<{ url: string }>(`${BASE}/icon`, form).promise;
       edit(key, { iconUrl: r.url });
-      toast("Picture uploaded. Save to put it live.");
+      toast("Picture uploaded.");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Couldn't upload the picture", "error");
     } finally {
@@ -95,21 +109,43 @@ function Live() {
     }
   };
 
-  const save = async () => {
-    if (!rows) return;
+  /** Why the list can't be saved yet (checked before sending), or null. */
+  const problem = (list: Row[]): string | null => {
+    let last = 0;
+    for (const [i, r] of list.entries()) {
+      if (!r.name.trim()) return `Level ${i + 1} needs a name.`;
+      const p = Number(r.points || 0);
+      if (!p) return `Level ${i + 1} (${r.name.trim()}) needs its Charm points.`;
+      if (p <= last) return `Level ${i + 1} (${r.name.trim()}) must need more points than the level before it.`;
+      last = p;
+    }
+    return null;
+  };
+  const invalid = rows ? problem(rows) : null;
+
+  const save = useCallback(async (list: Row[]) => {
+    const at = rev.current;
     setBusy(true);
     try {
-      const body = rows.map((r) => ({ name: r.name.trim(), points: r.points.replace(/\D/g, ""), iconUrl: r.iconUrl }));
-      setRows((await apiRequest<Level[]>(BASE, { method: "PUT", body })).map(toRow));
-      setDirty(false);
+      const body = list.map((r) => ({ name: r.name.trim(), points: r.points.replace(/\D/g, ""), iconUrl: r.iconUrl }));
+      await apiRequest<Level[]>(BASE, { method: "PUT", body });
+      // Rows aren't replaced with the answer: you may be typing, and new rows would take the cursor away
+      if (rev.current === at) setDirty(false);
       setError(null);
-      toast("Charm levels saved. The apps pick them up on their next start.");
+      setSavedAt(Date.now());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save the charm levels.");
     } finally {
       setBusy(false);
     }
-  };
+  }, []);
+
+  // Saved by itself a moment after you stop changing things (when the list is complete and in order)
+  useEffect(() => {
+    if (!rows || !dirty || busy || problem(rows)) return;
+    const t = window.setTimeout(() => void save(rows), 900);
+    return () => window.clearTimeout(t);
+  }, [rows, dirty, busy, save]);
 
   return (
     <>
@@ -117,6 +153,11 @@ function Live() {
         title="Charm levels"
         sub="Charm comes from gifts people receive. Set what each level is called, how many Charm points it needs, and its badge picture. Each level must need more points than the one before."
       />
+      <div className="mb-3 rounded-xl border border-gold/30 bg-gold/5 px-4 py-3 text-sm text-cream">
+        These levels are for people who joined{" "}
+        <b>{since ? `after ${new Date(since).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : "from now on"}</b>. Everyone who joined before keeps the
+        original ladder (Star 1 = 1,000 … Crown 12 = 60,00,000) for good: changes here never move their level.
+      </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <Card
         title={rows ? `${rows.length} levels` : "Levels"}
@@ -126,9 +167,9 @@ function Live() {
               <Plus className="h-4 w-4" aria-hidden />
               Add level
             </Button>
-            <Button variant="gold" size="sm" onClick={() => void save()} disabled={!rows || busy || !dirty}>
-              {busy ? "Saving…" : "Save"}
-            </Button>
+            <span className={`text-xs font-semibold ${invalid && dirty ? "text-red-400" : "text-muted"}`} aria-live="polite">
+              {busy ? "Saving…" : invalid && dirty ? "Not saved" : dirty ? "Saving…" : savedAt ? "✓ Saved" : "Saves by itself"}
+            </span>
           </span>
         }
       >
@@ -197,7 +238,8 @@ function Live() {
           </ul>
         )}
       </Card>
-      {dirty ? <p className="mt-2 text-xs text-gold">You have changes that aren't saved yet.</p> : null}
+      {dirty && invalid ? <p className="mt-2 text-xs text-gold">Not saved yet: {invalid}</p> : null}
+      <p className="mt-2 text-xs text-muted">Changes save by themselves. The website shows them within a few minutes; the phone app when it's opened again.</p>
     </>
   );
 }
