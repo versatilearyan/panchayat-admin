@@ -40,6 +40,7 @@ import { CpCouplesPage } from "./pages/CpCouples";
 import { RoomTreasurePage } from "./pages/RoomTreasure";
 import { ReferralsPage } from "./pages/Referrals";
 import { GuardPage } from "./pages/Guard";
+import { BlockedEmailsPage } from "./pages/BlockedEmails";
 import { ManualTopupsPage } from "./pages/ManualTopups";
 import { PaymentTicketsPage } from "./pages/PaymentTickets";
 import { ParivarPage } from "./pages/Parivar";
@@ -108,6 +109,7 @@ const NAV: { page: Page; label: string; icon: typeof Users; child?: boolean }[] 
   { page: "moments", label: "Moments", icon: Image },
   { page: "moderation", label: "Moderation", icon: ShieldAlert },
   { page: "privateChats", label: "Private chat access", icon: Lock },
+  { page: "blockedEmails", label: "Blocked emails", icon: Mail },
   { page: "gifts", label: "Gifts", icon: Gift },
   { page: "shop", label: "Shop items", icon: ShoppingBag },
   { page: "cpCouples", label: "CP couples", icon: Gem, child: true },
@@ -186,6 +188,7 @@ const PAGE_VIEW: Record<Page, ComponentType> = {
   roomTreasure: RoomTreasurePage,
   referrals: ReferralsPage,
   guard: GuardPage,
+  blockedEmails: BlockedEmailsPage,
   games: GamesPage,
   spyWords: SpyWordsPage,
   duoDash: DuoDashPage,
