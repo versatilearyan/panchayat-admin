@@ -1,8 +1,8 @@
 /**
  * CP Room Pass (live backend): the paid Couple Room subscription for CP couples, sold through Munshi ji.
- *   Rewards       — the 4 animated rewards both partners get (Chat Bubble · Home Page Effect · Frame · Entry). The home
- *                   page effect has one slot per pair (Girl + Boy, Boy + Boy, Girl + Girl). SVGA upload with a live
- *                   preview in the real place, and fit sliders.
+ *   Rewards       — the 4 animated rewards (Chat Bubble · Home Page Effect · Frame · Entry), each with its own Girl and
+ *                   Boy upload; "Everyone" is for whoever has no file of their own. Older per-pair files stay editable.
+ *                   The same files and options as Shop items, a live preview in the real place, and fit sliders.
  *   Plans         — name, days, price, tag, on sale, order.
  *   Subscriptions — who has a pass; grant, extend, revoke; the couple's pair.
  * Approving / rejecting the payments happens on the Manual top-ups page (kind CP_ROOM), like VIP.
@@ -14,13 +14,14 @@ import { apiRequest, apiUpload } from "../lib/api";
 import { useAdmin } from "../context";
 import { Badge, Button, Card, Chips, Empty, ErrorNote, Loading, PageHeader, Toggle, useLoad } from "../components/ui";
 import { SvgaPlayer } from "../components/media";
+import { assetDisplayUrl, isMp4Ref, isSvgaRef } from "../services/shopAssetService";
 
 const BASE = "/api/v1/admin/cp-room";
 
 type Kind = "CHAT_BUBBLE" | "HOME_EFFECT" | "FRAME" | "ENTRY";
-type Variant = "ANY" | "GIRL_BOY" | "BOY_BOY" | "GIRL_GIRL";
+type Variant = "ANY" | "GIRL" | "BOY" | "GIRL_BOY" | "BOY_BOY" | "GIRL_GIRL";
 type Fit = Record<string, unknown>;
-type Reward = { id: number; kind: Kind; pairVariant: Variant; svgaUrl: string; previewUrl?: string | null; fit: Fit; planId: number | null; active: boolean; sortOrder: number; fileSize?: number | null; updatedAt?: string };
+type Reward = { id: number; kind: Kind; pairVariant: Variant; svgaUrl: string; previewUrl?: string | null; fit: Fit; planId: number | null; active: boolean; sortOrder: number; fileSize?: number | null; updatedAt?: string; name?: string | null; entryAvatar?: string | null };
 type Plan = { id: number; code: string; name: string; days: number; priceInr: number; tag?: string | null; active: boolean; sortOrder: number };
 type Sub = { id: number; coupleId: number; status: string; startsAt: string; expiresAt: string; planName?: string; userA: string; nameA?: string; publicA?: number; userB: string; nameB?: string; publicB?: number; cpEnded: boolean; pairOverride: string };
 
@@ -30,7 +31,7 @@ const KIND_TABS: { id: Kind; label: string; size: string }[] = [
   { id: "FRAME", label: "Frame", size: "500 × 500" },
   { id: "ENTRY", label: "Entry", size: "750 × 200" },
 ];
-const VARIANT_LABEL: Record<Variant, string> = { ANY: "Every couple", GIRL_BOY: "Girl + Boy", BOY_BOY: "Boy + Boy", GIRL_GIRL: "Girl + Girl" };
+const VARIANT_LABEL: Record<Variant, string> = { ANY: "Everyone", GIRL: "Girl", BOY: "Boy", GIRL_BOY: "Girl + Boy", BOY_BOY: "Boy + Boy", GIRL_GIRL: "Girl + Girl" };
 
 /** The same starting fit the app uses for VIP 1 sets. */
 const DEFAULT_FIT: Record<Kind, Fit> = {
@@ -40,6 +41,20 @@ const DEFAULT_FIT: Record<Kind, Fit> = {
   HOME_EFFECT: { pageRatio: "1080 / 2340" },
 };
 
+const VARIANT_HINT: Partial<Record<Variant, string>> = {
+  GIRL: "The girl of the couple gets this one.",
+  BOY: "The boy of the couple gets this one.",
+  ANY: "Only for someone with no Girl / Boy file above. Optional.",
+  GIRL_BOY: "Older per-pair file: used when there's no Girl / Boy file.",
+  BOY_BOY: "Older per-pair file: used when there's no Boy file.",
+  GIRL_GIRL: "Older per-pair file: used when there's no Girl file.",
+};
+
+/** The same files and limit as Shop items. */
+const ACCEPT = ".svga,.png,.jpg,.jpeg,.webp,.gif,.mp4";
+const MAX_MB = 100;
+const HEAVY = 5 * 1024 * 1024;
+
 const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
 const pct = (v: unknown, d: number) => num(typeof v === "string" ? v.replace("%", "") : v, d);
 const kb = (n?: number | null) => (n ? (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${Math.round(n / 1024)} KB`) : "—");
@@ -48,7 +63,7 @@ export function CpRoomPassPage() {
   const [tab, setTab] = useState<"rewards" | "plans" | "subs">("rewards");
   return (
     <>
-      <PageHeader title="CP Room Pass" sub="The paid Couple Room for CP couples, bought through Munshi ji. Both partners get the 4 rewards while it lasts. Approve payments on the Manual top-ups page." />
+      <PageHeader title="CP Room Pass" sub="The paid Couple Room for CP couples, bought through Munshi ji. Both partners get the 4 rewards while it lasts, each with a Girl and a Boy version. Approve payments on the Manual top-ups page." />
       <Chips
         value={tab}
         label="CP Room Pass section"
@@ -71,13 +86,15 @@ function RewardsTab() {
   const [version, setVersion] = useState(0);
   const rewards = useLoad(() => apiRequest<Reward[]>(`${BASE}/rewards`), [version]);
   const plans = useLoad(() => apiRequest<Plan[]>(`${BASE}/plans`), []);
-  const slots: Variant[] = kind === "HOME_EFFECT" ? ["GIRL_BOY", "BOY_BOY", "GIRL_GIRL"] : ["ANY"];
+  // Girl and Boy first; a per-pair slot only while an older file still sits in it
+  const old = (["GIRL_BOY", "BOY_BOY", "GIRL_GIRL"] as Variant[]).filter((v) => rewards.data?.some((r) => r.kind === kind && r.pairVariant === v));
+  const slots: Variant[] = ["GIRL", "BOY", "ANY", ...old];
   const t = KIND_TABS.find((k) => k.id === kind)!;
   return (
     <>
       <Chips label="Reward" value={kind} onChange={(v) => setKind(v as Kind)} options={KIND_TABS.map((k) => ({ value: k.id, label: k.label }))} />
       <p className="mt-3 text-xs text-muted">
-        Recommended: Frame 500×500 · Chat bubble 720×288 · Home effect 1080×2340 · Entry 750×200 · SVGA 2.x under 1.5 MB, 25–30 fps (max 3 MB). This tab: <b className="text-cream">{t.size}</b>.
+        Recommended: Frame 500×500 · Chat bubble 720×288 · Home effect 1080×2340 · Entry 750×200 · SVGA, PNG, JPG, WEBP, GIF or MP4, up to 100 MB (an SVGA under 1.5 MB plays smoothest on phones). This tab: <b className="text-cream">{t.size}</b>.
       </p>
       {rewards.error ? <ErrorNote>{rewards.error}</ErrorNote> : null}
       {!rewards.data ? (
@@ -113,12 +130,20 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const src = fileUrl ?? reward?.svgaUrl;
+  const [name, setName] = useState(reward?.name ?? "");
+  const saved = reward?.entryAvatar ?? "OVERLAY";
+  const [entryMode, setEntryMode] = useState(saved.startsWith("SLOT") ? "SLOT" : saved);
+  const [entryKey, setEntryKey] = useState(saved.startsWith("SLOT:") ? saved.slice(5) : "");
+  const uid = `cpr-${kind}-${variant}-${reward?.id ?? "new"}`;
+  const src = fileUrl ?? (assetDisplayUrl(reward?.svgaUrl) || reward?.svgaUrl);
+  const ref = file?.name ?? reward?.svgaUrl ?? "";
+  const media: MediaKind = isSvgaRef(ref) ? "svga" : isMp4Ref(ref) ? "mp4" : "image";
 
   useEffect(() => () => void (fileUrl && URL.revokeObjectURL(fileUrl)), [fileUrl]);
   // Frames per second, read from the file
   useEffect(() => {
-    if (!src) return;
+    setFps(null);
+    if (!src || media !== "svga") return;
     let live = true;
     const parser = new Parser({ isDisableWebWorker: true });
     parser
@@ -129,16 +154,18 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
     return () => {
       live = false;
     };
-  }, [src]);
+  }, [src, media]);
 
   const pick = async (f?: File | null) => {
     setError(null);
     if (!f) return;
-    if (!f.name.toLowerCase().endsWith(".svga")) return setError("Only .svga files.");
-    if (f.size > 3 * 1024 * 1024) return setError(`This file is ${kb(f.size)}. SVGA files can be up to 3 MB (under 1.5 MB is best).`);
-    const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
-    if (head[0] === 0x50 && head[1] === 0x4b) return setError("This is an old SVGA 1.x file. Export it again as SVGA 2.x.");
-    if (head[0] !== 0x78) return setError("This file isn't an SVGA 2.x animation.");
+    if (!ACCEPT.split(",").some((x) => f.name.toLowerCase().endsWith(x))) return setError("Use an SVGA, PNG, JPG, WEBP, GIF or MP4 file.");
+    if (f.size > MAX_MB * 1024 * 1024) return setError(`This file is ${kb(f.size)}. Files can be up to ${MAX_MB} MB.`);
+    if (isSvgaRef(f.name)) {
+      const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
+      if (head[0] === 0x50 && head[1] === 0x4b) return setError("This is an old SVGA 1.x file. Export it again as SVGA 2.x.");
+      if (head[0] !== 0x78) return setError("This file isn't an SVGA 2.x animation.");
+    }
     if (fileUrl) URL.revokeObjectURL(fileUrl);
     setFile(f);
     setFileUrl(URL.createObjectURL(f));
@@ -151,11 +178,13 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
 
   const save = async () => {
     setError(null);
-    if (!reward && !file) return setError("Choose an .svga file first.");
+    if (!reward && !file) return setError("Choose a file first.");
     const form = new FormData();
     if (file) form.append("file", file, file.name);
     form.append("fit", JSON.stringify(fit));
     form.append("active", String(active));
+    form.append("name", name.trim());
+    if (kind === "ENTRY") form.append("entryAvatar", entryMode === "SLOT" ? (entryKey.trim() ? `SLOT:${entryKey.trim()}` : "SLOT") : entryMode);
     if (reward) {
       if (planId === null) form.append("allPlans", "true");
       else form.append("planId", String(planId));
@@ -201,6 +230,7 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
     >
       <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
+          {VARIANT_HINT[variant] ? <p className="mb-3 text-xs text-muted">{VARIANT_HINT[variant]}</p> : null}
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -212,7 +242,7 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
           >
             <Upload className="mb-1 h-5 w-5 text-muted" />
             <p>
-              Drop an <b>.svga</b> here, or{" "}
+              Drop a <b>file</b> here, or{" "}
               <button type="button" className="font-semibold text-gold underline-offset-2 hover:underline" onClick={() => input.current?.click()}>
                 choose a file
               </button>
@@ -220,8 +250,21 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
             <p className="mt-1 text-muted">
               {file ? `${file.name} · ${kb(file.size)}` : reward ? `Current file · ${kb(reward.fileSize)}` : "No file yet"} {fps ? `· ${fps} fps` : ""}
             </p>
-            <input ref={input} type="file" accept=".svga" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+            <p className="mt-1 text-muted">SVGA, PNG, JPG, WEBP, GIF or MP4, up to {MAX_MB} MB</p>
+            <input
+              ref={input}
+              type="file"
+              accept={ACCEPT}
+              className="hidden"
+              aria-label={`${KIND_TABS.find((k) => k.id === kind)!.label} file for ${VARIANT_LABEL[variant]}`}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                void pick(f);
+              }}
+            />
           </div>
+          {file && file.size > HEAVY ? <p className="mt-2 text-xs text-warn">{kb(file.size)} is heavy: it can load slowly or stutter on phones. Under 1.5 MB is best.</p> : null}
           {progress !== null ? (
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-cream/10" aria-label="Upload progress">
               <div className="h-full rounded-full bg-gradient-to-r from-coral to-gold" style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -229,6 +272,34 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
           ) : null}
 
           <div className="mt-4 space-y-3">
+            <div>
+              <label className="label" htmlFor={`${uid}-name`}>
+                Name in the Bag <span className="normal-case tracking-normal text-muted/70">(optional)</span>
+              </label>
+              <input id={`${uid}-name`} className="field" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder={`CP Room ${KIND_TABS.find((k) => k.id === kind)!.label.toLowerCase()}`} />
+            </div>
+            {kind === "ENTRY" ? (
+              <div className="space-y-3 rounded-2xl bg-cream/[0.03] p-3 ring-1 ring-line">
+                <div>
+                  <label className="label" htmlFor={`${uid}-pic`}>
+                    Profile picture on the entry
+                  </label>
+                  <select id={`${uid}-pic`} className="field" value={entryMode} onChange={(e) => setEntryMode(e.target.value)}>
+                    <option value="SLOT">Inside the animation (its avatar slot) + name</option>
+                    <option value="OVERLAY">On top of the banner, with the name</option>
+                    <option value="NONE">No picture, only the name</option>
+                  </select>
+                </div>
+                {entryMode === "SLOT" ? (
+                  <div>
+                    <label className="label" htmlFor={`${uid}-key`}>
+                      Avatar slot name <span className="normal-case tracking-normal text-muted/70">(optional)</span>
+                    </label>
+                    <input id={`${uid}-key`} className="field" maxLength={50} value={entryKey} onChange={(e) => setEntryKey(e.target.value.replace(/[^A-Za-z0-9_.-]/g, ""))} placeholder="Found automatically (avatar, head …)" />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {kind === "FRAME" ? (
               <>
                 <Slider label="Frame scale (frame ÷ avatar)" min={1} max={2.5} step={0.01} value={num(fit.frameScale, 1.25)} onChange={(v) => set("frameScale", v)} />
@@ -290,7 +361,7 @@ function SlotCard({ kind, variant, reward, plans, onChanged }: { kind: Kind; var
           </div>
         </div>
         <div className="grid place-items-center rounded-2xl bg-[radial-gradient(circle_at_50%_30%,#4a1626,#141018_75%)] p-4 ring-1 ring-line">
-          {src ? <Preview kind={kind} src={src} fit={fit} /> : <p className="text-xs text-muted">Upload a file to see it here.</p>}
+          {src ? <Preview kind={kind} src={src} media={media} fit={fit} entryMode={entryMode} /> : <p className="text-xs text-muted">Upload a file to see it here.</p>}
         </div>
       </div>
     </Card>
@@ -311,8 +382,17 @@ function Slider({ label, min, max, step, value, onChange }: { label: string; min
 
 const SVGA_FILL = "h-full w-full";
 
+type MediaKind = "svga" | "mp4" | "image";
+
+/** The reward's file filling its box: an SVGA, an MP4 or a picture. */
+function Art({ src, media, className = SVGA_FILL }: { src: string; media: MediaKind; className?: string }) {
+  if (media === "svga") return <SvgaPlayer key={src} src={src} loop bare className={className} />;
+  if (media === "mp4") return <video key={src} src={src} className={`${className} object-contain`} autoPlay loop muted playsInline />;
+  return <img src={src} alt="" className={`${className} max-w-none object-contain`} />;
+}
+
 /** The animation where the app shows it, using the same numbers. */
-function Preview({ kind, src, fit }: { kind: Kind; src: string; fit: Fit }) {
+function Preview({ kind, src, media, fit, entryMode }: { kind: Kind; src: string; media: MediaKind; fit: Fit; entryMode: string }) {
   if (kind === "FRAME") {
     const seat = 96;
     const k = num(fit.frameSize, 1.45);
@@ -323,7 +403,7 @@ function Preview({ kind, src, fit }: { kind: Kind; src: string; fit: Fit }) {
         <span className="relative grid place-items-center" style={{ width: avatar, height: avatar }}>
           <SampleAvatar size={avatar} />
           <span className="pointer-events-none absolute left-1/2 top-1/2" style={{ width: w, height: w, transform: `translate(-50%, -${num(fit.frameY, 0.5) * 100}%)` }}>
-            <SvgaPlayer src={src} loop bare className={SVGA_FILL} />
+            <Art src={src} media={media} />
           </span>
         </span>
         <p className="mt-6 text-xs text-muted">On a room seat</p>
@@ -341,7 +421,7 @@ function Preview({ kind, src, fit }: { kind: Kind; src: string; fit: Fit }) {
           <p className="mb-1 text-[11px] text-muted">Aman</p>
           <span className="relative inline-block px-4 py-2.5 text-[13px] text-white">
             <span className="pointer-events-none absolute" style={{ left: `${(-l / w) * 100}%`, top: `${(-t / h) * 100}%`, width: `${100 / w}%`, height: `${100 / h}%` }}>
-              <SvgaPlayer src={src} loop bare className={SVGA_FILL} />
+              <Art src={src} media={media} />
             </span>
             <span className="relative">Hello jaan! 💞 Kaise ho?</span>
           </span>
@@ -353,10 +433,12 @@ function Preview({ kind, src, fit }: { kind: Kind; src: string; fit: Fit }) {
     const text = (Array.isArray(fit.entryText) ? fit.entryText : ["14%", "9%"]) as string[];
     return (
       <div className="relative w-[300px]" style={{ aspectRatio: String(fit.entryRatio ?? "404 / 94") }}>
-        <SvgaPlayer src={src} loop bare className={`absolute inset-0 ${SVGA_FILL}`} />
-        <span className="absolute top-1/2 -translate-y-1/2" style={{ left: String(fit.entryAvatarAt ?? "12.5%") }}>
-          <SampleAvatar size={26} />
-        </span>
+        <Art src={src} media={media} className={`absolute inset-0 ${SVGA_FILL}`} />
+        {entryMode === "OVERLAY" ? (
+          <span className="absolute top-1/2 -translate-y-1/2" style={{ left: String(fit.entryAvatarAt ?? "12.5%") }}>
+            <SampleAvatar size={26} />
+          </span>
+        ) : null}
         <span className="absolute inset-y-0 flex items-center truncate text-[12px] font-extrabold text-white" style={{ left: `calc(${text[0]} + 30px)`, right: text[1] }}>
           Aman has entered the room
         </span>
@@ -367,7 +449,7 @@ function Preview({ kind, src, fit }: { kind: Kind; src: string; fit: Fit }) {
     <div className="relative w-[190px] overflow-hidden rounded-[22px] bg-[#141018] ring-2 ring-cream/20" style={{ aspectRatio: "1080 / 2340" }}>
       <div className="absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-[#6b2a3c] to-[#2a1430]" />
       <div className="absolute inset-x-0 top-0" style={{ aspectRatio: String(fit.pageRatio ?? "1080 / 2340") }}>
-        <SvgaPlayer src={src} loop bare className={SVGA_FILL} />
+        <Art src={src} media={media} />
       </div>
       <div className="absolute left-3 top-[17%] flex items-end gap-2">
         <SampleAvatar size={40} />

@@ -456,6 +456,82 @@ export function AnimationSize({ gift, onChange }: { gift: ServerGift; onChange: 
   );
 }
 
+type HomeFx = { homeUrl?: string | null; homeFormat?: string | null; homeOn?: boolean };
+
+/** The Home animation the receiver of this gift gets on their profile: 24 hours per gift, kept in their Bag. */
+function HomeAnimation({ giftId }: { giftId: string }) {
+  const { toast } = useAdmin();
+  const [fx, setFx] = useState<HomeFx | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const url = `/api/v1/admin/manage/gifts/${encodeURIComponent(giftId)}/home-animation`;
+  const err = (m: string) => toast(m, "error");
+  useEffect(() => {
+    let live = true;
+    apiRequest<Record<string, HomeFx>>("/api/v1/admin/manage/gifts/perks")
+      .then((m) => {
+        if (!live) return;
+        const f = m?.[giftId] ?? {};
+        setFx(f);
+        setOpen(f.homeOn === true);
+      })
+      .catch((e) => live && toast(e instanceof Error ? e.message : "Couldn't load the home animation.", "error"));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [giftId]);
+
+  const flip = async (on: boolean) => {
+    // Nothing uploaded yet: the switch only opens the upload box; uploading turns it on
+    if (!fx?.homeUrl) return setOpen(on);
+    setBusy(true);
+    try {
+      await apiRequest(url, { method: "PUT", body: { on } });
+      setFx({ ...fx, homeOn: on });
+      setOpen(on);
+      toast(on ? "Home animation on" : "Home animation off");
+    } catch (e) {
+      err(e instanceof Error ? e.message : "Couldn't change it.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5 border-t border-line pt-4">
+      <Toggle checked={open} disabled={busy || !fx} onChange={(v) => void flip(v)} label="Add home animation" hint="Plays on the receiver's profile for 24 hours. Each one more of this gift adds 24 hours. It goes to their Bag, where they can wear it or take it off." />
+      {open && fx ? (
+        <>
+          <UploadSlot<HomeFx>
+            label="Home animation"
+            hint="SVGA, MP4, PNG, JPG, WEBP or GIF · animations up to 100 MB, pictures 10 MB · 1080 × 2340"
+            exts={["svga", "mp4", "png", "jpg", "jpeg", "webp", "gif"]}
+            current={{ url: fx.homeUrl ?? null, format: fx.homeFormat ?? null }}
+            upload={(f, p) => {
+              const form = new FormData();
+              form.append("file", f);
+              return apiUpload<HomeFx>(url, form, p);
+            }}
+            onDone={(r) => {
+              setFx(r);
+              toast("Home animation on");
+            }}
+            onRemove={async () => {
+              await apiRequest(url, { method: "DELETE" });
+              setFx({});
+              setOpen(false);
+              toast("Home animation removed");
+            }}
+            onError={err}
+          />
+          <p className="text-[11px] text-muted">Best: an SVGA with a see-through background. MP4 and JPG have no see-through parts, so they cover the top of the profile.</p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function GiftEditor({ gift, onChange, onClose, cats }: { gift: ServerGift; onChange: (g: ServerGift) => void; onClose: () => void; cats: GiftCategory[] }) {
   const { toast, changed } = useAdmin();
   const [busy, setBusy] = useState(false);
@@ -513,6 +589,7 @@ function GiftEditor({ gift, onChange, onClose, cats }: { gift: ServerGift; onCha
         />
         {gift.soundUrl ? <audio src={mediaHref(gift.soundUrl) ?? undefined} controls className="w-full" /> : null}
       </div>
+      <HomeAnimation giftId={gift.id} />
       <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
         <Toggle
           checked={gift.active}
