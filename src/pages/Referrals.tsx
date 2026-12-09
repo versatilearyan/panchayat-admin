@@ -12,7 +12,7 @@ import { Button, Card, Empty, ErrorNote, Loading, NumberField, PageHeader, Toggl
 import { NeedsBackend } from "../components/WalletParts";
 
 type Tasks = { enabled: boolean; activeMinutes: number; activeDays: number; roomMinutes: number; roomDays: number; deadlineDays: number };
-type Settings = { enabled: boolean; reward: number; welcomeGift: number; maxWelcomePerNetwork: number; blockSameNetworkGifts: boolean; oneAccountPerDevice: boolean; tasks: Tasks; selfDeleteEnabled?: boolean; oneAccountPerNetwork?: boolean };
+type Settings = { enabled: boolean; reward: number; welcomeGift: number; codeBonus?: number; maxWelcomePerNetwork: number; blockSameNetworkGifts: boolean; oneAccountPerDevice: boolean; tasks: Tasks; selfDeleteEnabled?: boolean; oneAccountPerNetwork?: boolean };
 type Stats = { total: number; today: number; week: number; coinsPaid: number; inviters: number; pending?: number; pendingCoins?: number; expired?: number };
 type Progress = { activeDaysDone: number; activeDays: number; hasRoom: boolean; roomDaysDone: number; roomDays: number; todayActiveMinutes: number; todayRoomMinutes: number; deadline?: string };
 type Top = { userId: string; publicId: string; name: string; friends: number; earned: number };
@@ -97,7 +97,7 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
   const save = async () => {
     setBusy(true);
     try {
-      onSaved(await apiRequest<Overview>(`${base}/settings`, { method: "PUT", body: { enabled: f.enabled, reward: n(f.reward), welcomeGift: n(f.welcomeGift), maxWelcomePerNetwork: n(f.maxWelcomePerNetwork), blockSameNetworkGifts: f.blockSameNetworkGifts, oneAccountPerDevice: f.oneAccountPerDevice, tasks: {
+      onSaved(await apiRequest<Overview>(`${base}/settings`, { method: "PUT", body: { enabled: f.enabled, reward: n(f.reward), welcomeGift: n(f.welcomeGift), codeBonus: n(f.codeBonus ?? 0), maxWelcomePerNetwork: n(f.maxWelcomePerNetwork), blockSameNetworkGifts: f.blockSameNetworkGifts, oneAccountPerDevice: f.oneAccountPerDevice, tasks: {
         enabled: f.tasks.enabled, activeMinutes: n(f.tasks.activeMinutes), activeDays: n(f.tasks.activeDays), roomMinutes: n(f.tasks.roomMinutes), roomDays: n(f.tasks.roomDays), deadlineDays: n(f.tasks.deadlineDays) }, selfDeleteEnabled: Boolean(f.selfDeleteEnabled), oneAccountPerNetwork: Boolean(f.oneAccountPerNetwork) } }));
       toast("Saved. The app shows the new rates right away.");
     } catch (e) {
@@ -124,6 +124,13 @@ function RatesCard({ settings, onSaved, toast }: { settings: Settings; onSaved: 
               <NumberField value={f.welcomeGift} onChange={(v) => setF((x) => ({ ...x, welcomeGift: v }))} suffix="coins" />
             </div>
             <span className="mt-1 block text-xs font-normal text-muted">Sarpanch's red packet every new user opens once (with or without an invite).</span>
+          </label>
+          <label className="block text-sm font-semibold">
+            New user who enters a referral code
+            <div className="mt-1 max-w-[260px]">
+              <NumberField value={f.codeBonus ?? 0} onChange={(v) => setF((x) => ({ ...x, codeBonus: v }))} suffix="coins" />
+            </div>
+            <span className="mt-1 block text-xs font-normal text-muted">Paid at once when someone types a friend&apos;s code while signing up. Nothing from the inviter&apos;s own network (same IP). 0 = off.</span>
           </label>
         </div>
         <div className="border-t border-line pt-4">

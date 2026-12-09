@@ -31,6 +31,7 @@ import { VisitorPlansPage } from "./pages/VisitorPlans";
 import { DailyTasksPage } from "./pages/DailyTasks";
 import { CoinPacksPage } from "./pages/CoinPacks";
 import { PlayBillingPage } from "./pages/PlayBilling";
+import { PlayStatsPage } from "./pages/PlayStats";
 import { RedPacketsPage } from "./pages/RedPackets";
 import { WalletPage } from "./pages/Wallet";
 import { VipPage } from "./pages/Vip";
@@ -119,6 +120,7 @@ const NAV: { page: Page; label: string; icon: typeof Users; child?: boolean }[] 
   { page: "cpRoomPass", label: "CP Room Pass", icon: Gem, child: true },
   { page: "coinPacks", label: "Coin packs", icon: Coins },
   { page: "playBilling", label: "App payments (Google Play)", icon: CreditCard, child: true },
+  { page: "playStats", label: "Play Store numbers", icon: BarChart3, child: true },
   { page: "manualTopups", label: "Manual top-ups", icon: Landmark, child: true },
   { page: "paymentTickets", label: "Payment tickets", icon: MessagesSquare, child: true },
   { page: "rewards", label: "Spend rewards", icon: Dice5, child: true },
@@ -180,6 +182,7 @@ const PAGE_VIEW: Record<Page, ComponentType> = {
   cpRoomPass: CpRoomPassPage,
   coinPacks: CoinPacksPage,
   playBilling: PlayBillingPage,
+  playStats: PlayStatsPage,
   manualTopups: ManualTopupsPage,
   paymentTickets: PaymentTicketsPage,
   redPackets: RedPacketsPage,

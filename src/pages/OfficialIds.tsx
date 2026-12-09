@@ -4,6 +4,7 @@ import { BACKEND_ENABLED } from "../config/api";
 import { apiRequest } from "../lib/api";
 import { useAdmin } from "../context";
 import { Avatar, Badge, Button, Card, Empty, Loading, PageHeader, timeAgo } from "../components/ui";
+import { OfficialInbox } from "./OfficialInbox";
 
 type Official = { userId: string; code: string; name: string; email: string; bio?: string | null; avatarUrl?: string | null; publicId: number; createdAt?: string | null; chats: number };
 
@@ -12,13 +13,16 @@ type Official = { userId: string; code: string; name: string; email: string; bio
  * (no message requests). You run one by signing in to the app with its email (Google, or the email code).
  */
 export function OfficialIdsPage() {
-  const { version, openUser, changed, toast } = useAdmin();
+  const { version, openUser, changed, toast, session } = useAdmin();
+  const superAdmin = /super/i.test(session.role);
   const [rows, setRows] = useState<Official[] | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [bio, setBio] = useState("");
   const [existing, setExisting] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  /** The Official ID whose messages are open. */
+  const [inbox, setInbox] = useState<Official | null>(null);
   const load = useCallback(() => {
     setRows(null);
     apiRequest<Official[]>("/api/v1/admin/officials").then(setRows).catch(() => setRows([]));
@@ -111,6 +115,8 @@ export function OfficialIdsPage() {
         </Card>
       </div>
 
+      {inbox ? <OfficialInbox key={inbox.userId} official={inbox} onClose={() => setInbox(null)} /> : null}
+
       <Card title={rows ? `Official IDs (${rows.length})` : "Official IDs"} className="mt-4">
         {!rows ? (
           <Loading />
@@ -132,6 +138,11 @@ export function OfficialIdsPage() {
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <Badge tone="info">ID {r.code}</Badge>
+                  {superAdmin ? (
+                  <Button size="sm" onClick={() => setInbox(r)}>
+                    Messages ({r.chats})
+                  </Button>
+                  ) : null}
                   <Button size="sm" variant="ghost" onClick={() => openUser(r.userId)}>
                     Open user
                   </Button>
