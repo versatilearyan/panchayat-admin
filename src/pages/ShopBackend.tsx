@@ -447,6 +447,35 @@ function ProductForm({ product, categories, onClose, onAddCategory }: { product:
       {product ? <Toggle checked={f.active} onChange={(v) => set("active", v)} label="On sale in the Shop" hint="Turn off to stop selling it." /> : null}
       {product ? <p className="text-xs text-muted">{[`ID ${product.id}`, updatedText(product.updatedAt)].filter(Boolean).join(" · ")}</p> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
+      {product ? (
+        <div className="rounded-xl bg-[#3a1418]/60 p-3 ring-1 ring-[#ff6b6b]/30">
+          <p className="text-xs text-[#ffb0b4]">
+            Delete takes it out of the Shop <b>and out of every user&apos;s Bag</b>. A ring also ends every CP made with it (both people get a message) and leaves every ring box. This can&apos;t be undone. To only stop selling it, turn off &quot;On sale&quot; instead.
+          </p>
+          <Button
+            size="sm"
+            variant="danger"
+            className="mt-2"
+            busy={busy}
+            onClick={async () => {
+              if (!window.confirm(`Delete "${product.name}" from the Shop and from every user's Bag?`)) return;
+              setBusy(true);
+              setError(null);
+              try {
+                const r = await apiRequest<{ removedFromBags?: number; cpEnded?: number } | null>(`/api/v1/admin/shop/products/${product.id}`, { method: "DELETE" });
+                toast(`${product.name} deleted · removed from ${r?.removedFromBags ?? 0} Bags${r?.cpEnded ? ` · ${r.cpEnded} CP ended` : ""}`);
+                changed();
+                onClose();
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Couldn't delete");
+                setBusy(false);
+              }
+            }}
+          >
+            Delete from Shop and every Bag
+          </Button>
+        </div>
+      ) : null}
       <div className="flex gap-2 pt-1">
         <Button variant="ghost" onClick={onClose} className="flex-1">
           Cancel

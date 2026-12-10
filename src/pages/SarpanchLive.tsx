@@ -37,6 +37,7 @@ const ID_ACTIONS: Record<string, { label: string; path: string; hint: string }> 
 };
 const ACTIONS = [
   { value: "", label: "No button" },
+  { value: "@link", label: "A web link (Instagram, Play Store, YouTube …)" },
   { value: "/game/coop", label: "Game: Duo Dash" },
   { value: "/game/gaddar", label: "Game: Gaddaar" },
   { value: "/game/rmcs", label: "Game: Raja Mantri Chor Sipahi" },
@@ -281,11 +282,14 @@ function Compose() {
   const [actionLabel, setActionLabel] = useState("");
   /** The ID for a profile / room button */
   const [linkId, setLinkId] = useState("");
+  /** The https link for a web-link button */
+  const [linkUrl, setLinkUrl] = useState("");
   /** Someone to @mention in the message */
   const [mention, setMention] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const idAction = ID_ACTIONS[actionUrl];
-  const finalUrl = idAction ? (linkId.trim() ? idAction.path + linkId.trim() : "") : actionUrl;
+  const webLink = actionUrl === "@link";
+  const finalUrl = webLink ? linkUrl.trim() : idAction ? (linkId.trim() ? idAction.path + linkId.trim() : "") : actionUrl;
   /** Put "@ID " into the message where the cursor is. */
   const addMention = () => {
     const id = mention.replace(/\D/g, "");
@@ -326,8 +330,9 @@ function Compose() {
       .filter((n) => Number.isSafeInteger(n) && n > 0);
     if (to === "users" && !userIds.length) return setError("Enter at least one user ID.");
     if (to !== "users" && !window.confirm(to === "all" ? "Send this to everyone on Panchayat?" : "Send this to everyone who matches the filter?")) return;
+    if (webLink && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(linkUrl.trim())) return setError("Paste the full link, starting with https:// (e.g. https://instagram.com/panchayat).");
     if (idAction && !/^\d{4,12}$/.test(linkId.trim())) return setError(`Type the ID for the button (${idAction.hint}).`);
-    const defaultLabel = idAction ? (actionUrl === "@user" ? "View profile" : "Join room") : ACTIONS.find((a) => a.value === actionUrl)?.label.replace(/^Game: /, "Play ");
+    const defaultLabel = webLink ? "Open link" : idAction ? (actionUrl === "@user" ? "View profile" : "Join room") : ACTIONS.find((a) => a.value === actionUrl)?.label.replace(/^Game: /, "Play ");
     const message = { title: title.trim() || null, body: body.trim(), category, imageUrl: image?.imageUrl ?? null, actionUrl: finalUrl || null, actionLabel: finalUrl ? actionLabel.trim() || defaultLabel : null };
     setBusy(true);
     setError(null);
@@ -426,7 +431,7 @@ function Compose() {
             <label className="label" htmlFor="sp-act">
               Button opens
             </label>
-            <select id="sp-act" className="field" value={actionUrl} onChange={(e) => (setActionUrl(e.target.value), setLinkId(""))}>
+            <select id="sp-act" className="field" value={actionUrl} onChange={(e) => (setActionUrl(e.target.value), setLinkId(""), setLinkUrl(""))}>
               {ACTIONS.map((a) => (
                 <option key={a.value} value={a.value}>
                   {a.label}
@@ -438,8 +443,16 @@ function Compose() {
             <label className="label" htmlFor="sp-actl">
               Button text
             </label>
-            <input id="sp-actl" className="field" maxLength={40} disabled={!actionUrl} value={actionLabel} onChange={(e) => setActionLabel(e.target.value)} placeholder={idAction ? (actionUrl === "@user" ? "View profile" : "Join room") : (ACTIONS.find((a) => a.value === actionUrl)?.label.replace(/^Game: /, "Play ") ?? "")} />
+            <input id="sp-actl" className="field" maxLength={40} disabled={!actionUrl} value={actionLabel} onChange={(e) => setActionLabel(e.target.value)} placeholder={webLink ? "Open link" : idAction ? (actionUrl === "@user" ? "View profile" : "Join room") : (ACTIONS.find((a) => a.value === actionUrl)?.label.replace(/^Game: /, "Play ") ?? "")} />
           </div>
+          {webLink ? (
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="sp-link-url">
+                Link (opens in the browser or that app)
+              </label>
+              <input id="sp-link-url" className="field font-mono" type="url" maxLength={300} value={linkUrl} onChange={(e) => setLinkUrl(e.target.value.trim())} placeholder="https://instagram.com/…  or  https://play.google.com/store/apps/details?id=…" />
+            </div>
+          ) : null}
           {idAction ? (
             <div className="sm:col-span-2">
               <label className="label" htmlFor="sp-link-id">

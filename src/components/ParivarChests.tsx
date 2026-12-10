@@ -351,7 +351,7 @@ function Common({ rarity, setRarity, weight, setWeight, max, setMax, days, setDa
         </div>
       </label>
       <label className="text-xs font-semibold text-muted">
-        Limit per chest (0 = none)
+        Limit per chest (1 = once)
         <div className="mt-1">
           <Num label="Limit per chest" value={max} onChange={setMax} />
         </div>
@@ -375,7 +375,7 @@ function AddGifts({ tierId, gifts, onDone }: { tierId: number; gifts: GiftItem[]
   const [amount, setAmount] = useState("1");
   const [rarity, setRarity] = useState("COMMON");
   const [weight, setWeight] = useState("10");
-  const [max, setMax] = useState("0");
+  const [max, setMax] = useState("1");
   const [days, setDays] = useState("0");
   const [busy, setBusy] = useState(false);
   const list = gifts.filter((g) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -435,7 +435,7 @@ function UploadRewards({ tierId, onDone }: { tierId: number; onDone: () => void 
   const [label, setLabel] = useState("");
   const [rarity, setRarity] = useState("COMMON");
   const [weight, setWeight] = useState("10");
-  const [max, setMax] = useState("0");
+  const [max, setMax] = useState("1");
   const [days, setDays] = useState("3");
   const [wearAs, setWearAs] = useState("");
   const [busy, setBusy] = useState(false);
@@ -568,7 +568,7 @@ function OtherReward({ tierId, onDone }: { tierId: number; onDone: () => void })
   const [amount, setAmount] = useState("1");
   const [rarity, setRarity] = useState("COMMON");
   const [weight, setWeight] = useState("10");
-  const [max, setMax] = useState("0");
+  const [max, setMax] = useState("1");
   const [days, setDays] = useState("3");
   const [busy, setBusy] = useState(false);
   const k = OTHER_KINDS.find((x) => x.v === kind)!;

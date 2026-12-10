@@ -4,7 +4,8 @@
  * and Super Admins.
  */
 import { useEffect, useState } from "react";
-import { Ban, Crown, Gift, MinusCircle, RefreshCw, MessageSquareOff, ShieldCheck, Trash2 } from "lucide-react";
+import { Backpack, Ban, Crown, Gift, MinusCircle, RefreshCw, MessageSquareOff, ShieldCheck, Trash2 } from "lucide-react";
+import { UserBagDialog } from "../components/UserBag";
 import { openVipFor } from "./Vip";
 import { useAdmin } from "../context";
 import { Avatar, Badge, Button, Card, Chips, Empty, fmtCoins, Loading, PageHeader } from "../components/ui";
@@ -45,6 +46,7 @@ export function UsersLivePage() {
   const [removeUser, setRemoveUser] = useState<AppUser | null>(null);
   const [deleteUser, setDeleteUser] = useState<AppUser | null>(null);
   const [restrictUser, setRestrictUser] = useState<AppUser | null>(null);
+  const [bagUser, setBagUser] = useState<AppUser | null>(null);
   const [tick, setTick] = useState(0);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [data, setData] = useState<Paged<AppUser> | null>(null);
@@ -217,6 +219,9 @@ export function UsersLivePage() {
                         <Button size="sm" variant="danger" onClick={() => setRemoveUser(u)} aria-label={`Remove coins or Charm from ${u.name ?? "user"}`}>
                           <MinusCircle className="h-3.5 w-3.5" /> Coins/Charm
                         </Button>
+                        <Button size="sm" onClick={() => setBagUser(u)} aria-label={`${u.name ?? "User"}'s Bag`}>
+                          <Backpack className="h-3.5 w-3.5" /> Bag
+                        </Button>
                         <Button size="sm" onClick={() => setRestrictUser(u)} aria-label={`Restrictions for ${u.name ?? "user"}`}>
                           <MessageSquareOff className="h-3.5 w-3.5" /> Restrict
                         </Button>
@@ -270,6 +275,7 @@ export function UsersLivePage() {
       <RemoveDialog user={removeUser} onClose={() => setRemoveUser(null)} />
       <DeleteAccountDialog user={deleteUser} onClose={() => setDeleteUser(null)} />
       <RestrictDialog user={restrictUser} onClose={() => setRestrictUser(null)} />
+      <UserBagDialog user={bagUser} onClose={() => setBagUser(null)} />
     </>
   );
 }
